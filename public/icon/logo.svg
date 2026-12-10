@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="55%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="shield-grad" x1="64" y1="22" x2="64" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EEF2FF" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded square badge -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg-grad)" />
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5" />
+
+  <!-- Shield body -->
+  <path
+    d="M64 21L98 33.5V60.5C98 82.5 83.2 100.2 64 107C44.8 100.2 30 82.5 30 60.5V33.5L64 21Z"
+    fill="url(#shield-grad)"
+  />
+
+  <!-- Top intercept arrow (left -> right) -->
+  <path
+    d="M44 54H74V46.5L86 57.5L74 68.5V61H44V54Z"
+    fill="#4F46E5"
+  />
+
+  <!-- Bottom intercept arrow (right -> left) -->
+  <path
+    d="M84 74H54V66.5L42 77.5L54 88.5V81H84V74Z"
+    fill="#2563EB"
+  />
+</svg>

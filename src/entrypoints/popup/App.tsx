@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   FileText,
   Search,
-  Shield,
-  ShieldOff,
   Sliders,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
@@ -49,19 +48,7 @@ export default function App() {
       {/* Header */}
       <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-              config.globalEnabled
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-200 text-slate-500'
-            }`}
-          >
-            {config.globalEnabled ? (
-              <Shield className="h-4 w-4" />
-            ) : (
-              <ShieldOff className="h-4 w-4" />
-            )}
-          </div>
+          <BrandLogo paused={!config.globalEnabled} size={32} />
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold leading-tight text-slate-900">
               {t('app.name')}

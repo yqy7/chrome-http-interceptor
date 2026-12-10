@@ -7,12 +7,11 @@ import {
   FileText,
   Plus,
   Search,
-  Shield,
-  ShieldOff,
   Sliders,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
@@ -115,19 +114,7 @@ export function RuleSidebar({
       <div className="border-b border-slate-200 px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div
-              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                config.globalEnabled
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-200 text-slate-500'
-              }`}
-            >
-              {config.globalEnabled ? (
-                <Shield className="h-4 w-4" />
-              ) : (
-                <ShieldOff className="h-4 w-4" />
-              )}
-            </div>
+            <BrandLogo paused={!config.globalEnabled} size={32} />
             <div>
               <h1 className="text-sm font-semibold text-slate-900">
                 {t('app.name')}
