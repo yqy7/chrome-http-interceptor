@@ -24,18 +24,16 @@ export const en = {
   'popup.activeRulesSummary': '{enabled} / {total} rules active',
   'popup.paused': 'Interception paused',
   'popup.toggleGlobalAria': 'Toggle global interception',
-  'popup.workbenchBtn': 'Workbench',
-  'popup.workbenchTitle': 'Open Workbench',
   'popup.searchPlaceholder': 'Filter rules by name or URL...',
   'popup.loadingRules': 'Loading rules...',
   'popup.emptyTitle': 'No intercept rules yet',
   'popup.emptySearchTitle': 'No matching rules found',
   'popup.emptyDesc':
-    'Create your first rule to modify headers, query params, bodies, or mock responses.',
+    'Open Manage Rules to create rules for headers, query params, bodies, redirects, scripts, or mock responses.',
   'popup.emptySearchDesc': 'Try adjusting your search filter.',
   'popup.emptyPattern': '(empty pattern)',
   'popup.toggleRuleAria': 'Toggle {name}',
-  'popup.newRule': 'New Intercept Rule',
+  'popup.manageRules': 'Manage Rules',
 
   // Sidebar
   'sidebar.statusActive': 'Active',

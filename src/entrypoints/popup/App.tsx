@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  ExternalLink,
   FileText,
-  Plus,
   Search,
   Shield,
   ShieldOff,
+  Sliders,
 } from 'lucide-react';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
@@ -36,10 +35,9 @@ export default function App() {
     );
   }, [config.rules, query]);
 
-  const openOptions = (action?: 'new', ruleId?: string, hash?: '#logs') => {
+  const openOptions = (ruleId?: string, hash?: '#logs') => {
     const base = chrome.runtime.getURL('/options.html');
     const params = new URLSearchParams();
-    if (action) params.set('action', action);
     if (ruleId) params.set('ruleId', ruleId);
     const qs = params.toString();
     const url = `${base}${qs ? `?${qs}` : ''}${hash ?? ''}`;
@@ -79,7 +77,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <LocaleSwitcher
             compact
             value={locale}
@@ -91,15 +89,6 @@ export default function App() {
             onChange={(val) => void setGlobalEnabled(val)}
             ariaLabel={t('popup.toggleGlobalAria')}
           />
-          <button
-            type="button"
-            onClick={() => openOptions()}
-            title={t('popup.workbenchTitle')}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            <span>{t('popup.workbenchBtn')}</span>
-            <ExternalLink className="h-3 w-3" />
-          </button>
         </div>
       </header>
 
@@ -141,7 +130,7 @@ export default function App() {
             {filteredRules.map((rule) => (
               <li
                 key={rule.id}
-                onClick={() => openOptions(undefined, rule.id)}
+                onClick={() => openOptions(rule.id)}
                 className={`cursor-pointer rounded-lg border bg-white p-2.5 transition-colors hover:border-indigo-300 ${
                   rule.enabled && config.globalEnabled
                     ? 'border-slate-200'
@@ -182,16 +171,16 @@ export default function App() {
       <footer className="flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5">
         <button
           type="button"
-          onClick={() => openOptions('new')}
+          onClick={() => openOptions()}
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
         >
-          <Plus className="h-3.5 w-3.5" />
-          <span>{t('popup.newRule')}</span>
+          <Sliders className="h-3.5 w-3.5" />
+          <span>{t('popup.manageRules')}</span>
         </button>
 
         <button
           type="button"
-          onClick={() => openOptions(undefined, undefined, '#logs')}
+          onClick={() => openOptions(undefined, '#logs')}
           title={t('popup.logsTitle')}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
         >

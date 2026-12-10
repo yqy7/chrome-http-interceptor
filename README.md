@@ -98,7 +98,7 @@ pnpm build
    ```text
    .output/chrome-mv3
    ```
-5. Pin **HTTP Interceptor** to the Chrome toolbar to use the Popup, or open **Workbench** for full rule editing.
+5. Pin **HTTP Interceptor** to the Chrome toolbar to use the Popup, or click **Manage Rules** to open the full Workbench in a dedicated tab.
 
 ## Known MV3 Boundaries
 
