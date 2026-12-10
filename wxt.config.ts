@@ -15,8 +15,12 @@ export default defineConfig({
       'declarativeNetRequest',
       'declarativeNetRequestWithHostAccess',
       'storage',
+      'offscreen',
     ],
     host_permissions: ['<all_urls>'],
+    sandbox: {
+      pages: ['sandbox.html'],
+    },
     action: {
       default_title: '__MSG_actionTitle__',
     },

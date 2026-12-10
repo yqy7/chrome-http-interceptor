@@ -45,6 +45,8 @@ const OUTCOME_KEYS: Record<InterceptLogOutcome, I18nKey> = {
 
 const ACTION_KEYS: Record<InterceptLogAction, I18nKey> = {
   redirect: 'logs.action.redirect',
+  requestScript: 'logs.action.requestScript',
+  responseScript: 'logs.action.responseScript',
   requestBody: 'logs.action.requestBody',
   responseBody: 'logs.action.responseBody',
   responseStatus: 'logs.action.responseStatus',
@@ -57,6 +59,8 @@ const REASON_KEYS: Record<InterceptLogReasonCode, I18nKey> = {
   'opaque-no-cors': 'logs.reason.opaque-no-cors',
   'invalid-json-body': 'logs.reason.invalid-json-body',
   'unsupported-body-type': 'logs.reason.unsupported-body-type',
+  'script-error': 'logs.reason.script-error',
+  'sync-xhr-script-skipped': 'logs.reason.sync-xhr-script-skipped',
   'hook-error': 'logs.reason.hook-error',
 };
 

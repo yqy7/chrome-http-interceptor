@@ -13,6 +13,7 @@ export const en = {
 
   // Capability Badges
   'cap.Redirect': 'Redirect',
+  'cap.Script': 'Script',
   'cap.Header': 'Header',
   'cap.Query': 'Query',
   'cap.ReqBody': 'ReqBody',
@@ -196,6 +197,8 @@ export const en = {
   'logs.outcome.partial': 'Partial',
   'logs.outcome.error': 'Error',
   'logs.action.redirect': 'Redirect',
+  'logs.action.requestScript': 'Req Script',
+  'logs.action.responseScript': 'Resp Script',
   'logs.action.requestBody': 'Req Body',
   'logs.action.responseBody': 'Resp Body',
   'logs.action.responseStatus': 'Status',
@@ -211,6 +214,10 @@ export const en = {
     'Invalid JSON body: json-merge or json-path could not parse the payload as JSON, so the body was passed through untouched.',
   'logs.reason.unsupported-body-type':
     'Unsupported body type: Binary or streaming request bodies (e.g. Blob, ArrayBuffer, ReadableStream) cannot be declaratively patched and were passed through untouched.',
+  'logs.reason.script-error':
+    'Custom script error or timeout: The sandboxed script threw an error or timed out, so the request/response was safely passed through.',
+  'logs.reason.sync-xhr-script-skipped':
+    'Synchronous XHR skipped: Synchronous XMLHttpRequest (async=false) cannot await the Offscreen sandbox runner, so custom scripts were skipped.',
   'logs.reason.hook-error':
     'Hook execution error: An unexpected error occurred in the interceptor hook; the request was safely passed through.',
 
@@ -253,6 +260,31 @@ export const en = {
   'redirect.errEmptyRegexSub': 'Regex substitution template cannot be empty.',
   'redirect.previewLabel': 'Redirect Target Preview:',
   'redirect.loopWarning': 'Potential redirect loop: the target URL matches this rule again!',
+
+  // Custom Script (Offscreen + Sandbox)
+  'script.reqTitle': 'Before Request Script (onRequest)',
+  'script.respTitle': 'After Response Script (onResponse)',
+  'script.enableLabel': 'Enable Script',
+  'script.timeoutLabel': 'Timeout (ms)',
+  'script.reqHint': 'Mutate req ({ url, method, headers, query, body, bodyJson }) or return { mock: { status, headers, bodyJson } }.',
+  'script.respHint': 'Mutate res ({ status, statusText, headers, body, bodyJson }) using readonly req.',
+  'script.codePlaceholderReq': '// Example:\nreq.headers["x-custom-sign"] = "abc123";\nif (req.bodyJson) {\n  req.bodyJson.injected = true;\n}\nreturn req;',
+  'script.codePlaceholderResp': '// Example:\nif (res.bodyJson && typeof res.bodyJson === "object") {\n  res.bodyJson.patchedByScript = true;\n}\nreturn res;',
+  'script.templatesLabel': 'Templates:',
+  'script.tplSignHeader': 'Add Sign Header',
+  'script.tplModifyReqJson': 'Modify JSON Body',
+  'script.tplCondMock': 'Conditional Mock',
+  'script.tplPatchRespJson': 'Patch Response JSON',
+  'script.tplCondStatus': 'Override Status',
+  'script.testRunnerTitle': 'Script Dry-Run Tester (Offscreen + Sandbox)',
+  'script.testRunBtn': 'Run Test',
+  'script.testRunning': 'Running...',
+  'script.testSampleReq': 'Sample req JSON',
+  'script.testSampleRes': 'Sample res JSON',
+  'script.testOutput': 'Execution Output',
+  'script.testConsole': 'Console Logs',
+  'script.errEmptyCode': 'Script code cannot be empty when script is enabled.',
+  'script.errInvalidTimeout': 'Script timeout must be between 100 and 15000 ms.',
 } as const;
 
 export type I18nKey = keyof typeof en;

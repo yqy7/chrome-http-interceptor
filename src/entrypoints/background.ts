@@ -1,9 +1,80 @@
 import { compileRulesToDnr } from '@/core/dnr';
-import { RUNTIME_MSG_APPEND_LOG } from '@/core/hook/protocol';
+import {
+  RUNTIME_MSG_APPEND_LOG,
+  RUNTIME_MSG_EXEC_SCRIPT,
+  RUNTIME_MSG_OFFSCREEN_EXEC_SCRIPT,
+} from '@/core/hook/protocol';
 import { appendLog } from '@/core/logs';
+import type {
+  ScriptExecutionRequest,
+  ScriptExecutionResult,
+} from '@/core/script/executor';
 import { getConfig, subscribeConfig } from '@/core/storage';
 import type { InterceptLogDraft } from '@/types/log';
 import type { AppConfig } from '@/types/rule';
+
+let creatingOffscreen: Promise<void> | null = null;
+
+async function ensureOffscreenDocument(): Promise<void> {
+  const offscreenUrl = chrome.runtime.getURL('/offscreen.html');
+
+  if (typeof chrome.runtime.getContexts === 'function') {
+    const existing = await chrome.runtime.getContexts({
+      contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType],
+      documentUrls: [offscreenUrl],
+    });
+    if (existing.length > 0) return;
+  }
+
+  if (creatingOffscreen) {
+    await creatingOffscreen;
+    return;
+  }
+
+  creatingOffscreen = chrome.offscreen
+    .createDocument({
+      url: 'offscreen.html',
+      reasons: ['IFRAME_SCRIPTING' as chrome.offscreen.Reason],
+      justification:
+        'Execute user-defined HTTP request and response scripts inside a sandboxed iframe.',
+    })
+    .catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes('single offscreen')) {
+        throw err;
+      }
+    })
+    .finally(() => {
+      creatingOffscreen = null;
+    });
+
+  await creatingOffscreen;
+}
+
+async function runScriptInOffscreen(
+  payload: ScriptExecutionRequest,
+): Promise<ScriptExecutionResult> {
+  try {
+    await ensureOffscreenDocument();
+    const res = (await chrome.runtime.sendMessage({
+      type: RUNTIME_MSG_OFFSCREEN_EXEC_SCRIPT,
+      payload,
+    })) as ScriptExecutionResult | undefined;
+    return (
+      res ?? {
+        ok: false,
+        logs: [],
+        error: 'No response from offscreen script runner.',
+      }
+    );
+  } catch (err) {
+    return {
+      ok: false,
+      logs: [],
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
 
 async function syncDnrAndBadge(config: AppConfig): Promise<void> {
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
@@ -50,13 +121,32 @@ export default defineBackground(() => {
     void syncFromStorage();
   });
 
-  chrome.runtime.onMessage.addListener((message: unknown) => {
-    const msg = message as { type?: string; payload?: InterceptLogDraft } | null;
-    if (msg?.type === RUNTIME_MSG_APPEND_LOG && msg.payload) {
-      void appendLog(msg.payload);
-    }
-    return false;
-  });
+  chrome.runtime.onMessage.addListener(
+    (
+      message: unknown,
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: unknown) => void,
+    ) => {
+      const msg = message as {
+        type?: string;
+        payload?: unknown;
+      } | null;
+
+      if (msg?.type === RUNTIME_MSG_APPEND_LOG && msg.payload) {
+        void appendLog(msg.payload as InterceptLogDraft);
+        return false;
+      }
+
+      if (msg?.type === RUNTIME_MSG_EXEC_SCRIPT && msg.payload) {
+        void runScriptInOffscreen(msg.payload as ScriptExecutionRequest).then(
+          sendResponse,
+        );
+        return true;
+      }
+
+      return false;
+    },
+  );
 
   subscribeConfig((nextConfig) => {
     void syncDnrAndBadge(nextConfig);

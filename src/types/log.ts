@@ -11,6 +11,8 @@ export type InterceptLogOutcome =
 
 export type InterceptLogAction =
   | 'redirect'
+  | 'requestScript'
+  | 'responseScript'
   | 'requestBody'
   | 'responseBody'
   | 'responseStatus'
@@ -22,6 +24,8 @@ export type InterceptLogReasonCode =
   | 'opaque-no-cors'
   | 'invalid-json-body'
   | 'unsupported-body-type'
+  | 'script-error'
+  | 'sync-xhr-script-skipped'
   | 'hook-error';
 
 export interface InterceptLogEntry {

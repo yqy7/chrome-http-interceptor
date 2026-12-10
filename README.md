@@ -19,7 +19,8 @@ A Manifest V3 Chrome extension for intercepting and modifying HTTP requests and 
 - **Real-Time Control**: Global enable/disable switch, per-rule toggle switches, priority ordering, and JSON config import/export.
 - **Intercept Logs & Diagnostics**: Isolated ring-buffer log storage (up to 200 entries) recording Main World `fetch`/`XHR` actions as well as browser-restricted skips/degradations—including `no-cors` opaque responses (`opaque-no-cors`), invalid JSON payloads (`invalid-json-body`), and unsupported binary/streaming bodies (`unsupported-body-type`).
 - **Bilingual i18n (`zh-CN` / `en`)**: Built-in Simplified Chinese and English UI with automatic browser language detection (`auto`) and instant switching in both Popup and Workbench, plus native Chrome `_locales` metadata (`__MSG_extName__`, `__MSG_extDescription__`, `__MSG_actionTitle__`).
-- **Strict CSP Compatible**: Uses declarative rules and `world: "MAIN"` content script injection without `eval` or inline `<script>` tags.
+- **Custom JS Scripts (Offscreen + Sandboxed Iframe)**: Execute `async/await` `onRequest` and `onResponse` JavaScript hooks inside an isolated MV3 sandboxed iframe (`sandbox.html`) hosted by an Offscreen document (`offscreen.html`), with timeout protection, `console` capture, dynamic short-circuit mocking, and a built-in dry-run tester in the Workbench.
+- **Strict CSP Compatible**: Declarative rules run natively, while custom JS executes in Chrome's dedicated extension `sandbox` page (`origin: "null"`) rather than page DOM `<script>` injection, preserving compatibility with strict page CSPs.
 
 ## Architecture
 

@@ -109,11 +109,18 @@ export interface RedirectModification {
   regexSubstitution?: string;
 }
 
+export interface ScriptModification {
+  enabled: boolean;
+  code: string;
+  timeoutMs?: number;
+}
+
 export interface RequestModification {
   headers?: HeaderOperation[];
   queryParams?: QueryParamOperation[];
   body?: BodyModification;
   redirect?: RedirectModification;
+  script?: ScriptModification;
 }
 
 export interface ResponseModification {
@@ -125,6 +132,7 @@ export interface ResponseModification {
   statusText?: string;
   headers?: HeaderOperation[];
   body?: BodyModification;
+  script?: ScriptModification;
 }
 
 export interface InterceptRule {
@@ -155,6 +163,7 @@ export interface AppConfig {
 
 export type RuleCapability =
   | 'Redirect'
+  | 'Script'
   | 'Header'
   | 'Query'
   | 'ReqBody'
@@ -188,12 +197,14 @@ export function createEmptyRule(overrides?: Partial<InterceptRule>): InterceptRu
       queryParams: [],
       body: { mode: 'none' },
       redirect: { mode: 'none' },
+      script: { enabled: false, code: '', timeoutMs: 3000 },
     },
     responseModify: {
       shortCircuitMock: false,
       delayMs: 0,
       headers: [],
       body: { mode: 'none' },
+      script: { enabled: false, code: '', timeoutMs: 3000 },
     },
     createdAt: now,
     updatedAt: now,
@@ -216,6 +227,12 @@ export function getRuleCapabilities(rule: InterceptRule): RuleCapability[] {
   const caps: RuleCapability[] = [];
   if (rule.requestModify?.redirect && rule.requestModify.redirect.mode !== 'none') {
     caps.push('Redirect');
+  }
+  if (
+    rule.requestModify?.script?.enabled ||
+    rule.responseModify?.script?.enabled
+  ) {
+    caps.push('Script');
   }
   const reqHeaders = rule.requestModify?.headers?.filter((h) => h.name.trim().length > 0) ?? [];
   const respHeaders = rule.responseModify?.headers?.filter((h) => h.name.trim().length > 0) ?? [];
@@ -283,6 +300,18 @@ function sanitizeRedirect(raw: unknown): RedirectModification {
   return result;
 }
 
+function sanitizeScript(raw: unknown): ScriptModification {
+  if (!isObject(raw)) {
+    return { enabled: false, code: '', timeoutMs: 3000 };
+  }
+  const timeoutRaw = typeof raw.timeoutMs === 'number' ? raw.timeoutMs : 3000;
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : false,
+    code: typeof raw.code === 'string' ? raw.code : '',
+    timeoutMs: Math.min(15000, Math.max(100, timeoutRaw)),
+  };
+}
+
 export function validateAndNormalizeConfig(
   input: unknown,
 ): { ok: true; config: AppConfig } | { ok: false; error: string } {
@@ -323,6 +352,9 @@ export function validateAndNormalizeConfig(
     const rawReqModify = isObject(raw.requestModify)
       ? (raw.requestModify as Partial<RequestModification>)
       : undefined;
+    const rawRespModify = isObject(raw.responseModify)
+      ? (raw.responseModify as Partial<ResponseModification>)
+      : undefined;
     normalizedRules.push({
       ...base,
       ...(raw as Partial<InterceptRule>),
@@ -333,6 +365,12 @@ export function validateAndNormalizeConfig(
         ...base.requestModify,
         ...rawReqModify,
         redirect: sanitizeRedirect(rawReqModify?.redirect),
+        script: sanitizeScript(rawReqModify?.script),
+      },
+      responseModify: {
+        ...base.responseModify,
+        ...rawRespModify,
+        script: sanitizeScript(rawRespModify?.script),
       },
       match: {
         matchType,

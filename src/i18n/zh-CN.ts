@@ -15,6 +15,7 @@ export const zhCN: I18nDictionary = {
 
   // Capability Badges
   'cap.Redirect': '重定向',
+  'cap.Script': '脚本',
   'cap.Header': '请求/响应头',
   'cap.Query': 'Query参数',
   'cap.ReqBody': '请求体',
@@ -196,6 +197,8 @@ export const zhCN: I18nDictionary = {
   'logs.outcome.partial': '部分生效',
   'logs.outcome.error': '异常',
   'logs.action.redirect': 'URL 重定向',
+  'logs.action.requestScript': '请求脚本',
+  'logs.action.responseScript': '响应脚本',
   'logs.action.requestBody': '改写请求体',
   'logs.action.responseBody': '改写响应体',
   'logs.action.responseStatus': '改写状态码',
@@ -211,6 +214,10 @@ export const zhCN: I18nDictionary = {
     'JSON 解析失败：请求体或响应体不是合法的 JSON 对象，json-merge / json-path 无法修改，已保留原样透传。',
   'logs.reason.unsupported-body-type':
     '暂不支持的请求体类型：二进制或流式请求体（如 Blob、ArrayBuffer、ReadableStream）不支持声明式局部改写，已保留原样透传。',
+  'logs.reason.script-error':
+    '自定义脚本执行异常或超时：沙箱中的脚本抛错或超过超时限制，已安全透传原请求/响应。',
+  'logs.reason.sync-xhr-script-skipped':
+    '同步 XHR 已跳过脚本：同步 XMLHttpRequest (async=false) 无法异步等待 Offscreen 沙箱返回，已跳过自定义脚本并原样透传。',
   'logs.reason.hook-error':
     'Hook 执行异常：拦截器内部发生意外错误，为避免影响页面正常请求，已安全降级透传。',
 
@@ -253,4 +260,29 @@ export const zhCN: I18nDictionary = {
   'redirect.errEmptyRegexSub': '正则替换模板不能为空。',
   'redirect.previewLabel': '重定向目标预览：',
   'redirect.loopWarning': '潜在重定向循环：重定向后的目标 URL 会再次命中当前规则！',
+
+  // Custom Script (Offscreen + Sandbox)
+  'script.reqTitle': '请求前脚本 (onRequest)',
+  'script.respTitle': '响应后脚本 (onResponse)',
+  'script.enableLabel': '启用脚本',
+  'script.timeoutLabel': '超时时间 (ms)',
+  'script.reqHint': '可直接修改 req ({ url, method, headers, query, body, bodyJson })，或 return { mock: { status, headers, bodyJson } } 动态短路 Mock。',
+  'script.respHint': '可直接修改 res ({ status, statusText, headers, body, bodyJson })，req 为只读上下文。',
+  'script.codePlaceholderReq': '// 示例：\nreq.headers["x-custom-sign"] = "abc123";\nif (req.bodyJson) {\n  req.bodyJson.injected = true;\n}\nreturn req;',
+  'script.codePlaceholderResp': '// 示例：\nif (res.bodyJson && typeof res.bodyJson === "object") {\n  res.bodyJson.patchedByScript = true;\n}\nreturn res;',
+  'script.templatesLabel': '快捷模板：',
+  'script.tplSignHeader': '动态加签头',
+  'script.tplModifyReqJson': '改写 JSON 请求体',
+  'script.tplCondMock': '条件短路 Mock',
+  'script.tplPatchRespJson': '改写响应 JSON',
+  'script.tplCondStatus': '按条件改状态码',
+  'script.testRunnerTitle': '在线试运行脚本（Offscreen + Sandbox 真实执行）',
+  'script.testRunBtn': '运行测试',
+  'script.testRunning': '运行中...',
+  'script.testSampleReq': '示例 req JSON',
+  'script.testSampleRes': '示例 res JSON',
+  'script.testOutput': '执行输出',
+  'script.testConsole': 'Console 日志',
+  'script.errEmptyCode': '启用自定义脚本时，脚本代码不能为空。',
+  'script.errInvalidTimeout': '脚本超时时间必须在 100 到 15000 毫秒之间。',
 };

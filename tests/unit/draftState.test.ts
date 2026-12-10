@@ -102,6 +102,14 @@ describe('Options New Rule Draft Flow', () => {
       redirect: { mode: 'url', url: 'https://redirected.example.com' },
     };
     expect(isRuleDirty(base, cloneRedirect)).toBe(true);
+
+    // Script change
+    const cloneScript = structuredClone(base);
+    cloneScript.requestModify = {
+      ...cloneScript.requestModify,
+      script: { enabled: true, code: 'return req;', timeoutMs: 3000 },
+    };
+    expect(isRuleDirty(base, cloneScript)).toBe(true);
   });
 
   it('guards navigation only when isDirty is true', () => {

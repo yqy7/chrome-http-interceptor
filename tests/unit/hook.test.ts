@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installHttpHooks, type HookRuntime } from '@/core/hook/engine';
+import { executeScriptInProcess } from '@/core/script/executor';
 import type { InterceptLogDraft } from '@/types/log';
 import { createDefaultConfig, createEmptyRule } from '@/types/rule';
 
@@ -20,6 +21,7 @@ describe('Main World fetch & XHR Hooks', () => {
     window.fetch = mockOrigFetch as unknown as typeof fetch;
     runtime = installHttpHooks(window, createDefaultConfig(), {
       onLog: (entry) => capturedLogs.push(entry),
+      executeScript: executeScriptInProcess,
     });
   });
 
@@ -389,5 +391,109 @@ describe('Main World fetch & XHR Hooks', () => {
       actions: ['redirect'],
       detail: '-> https://staging.example.com/api/v2/profile',
     });
+  });
+
+  it('executes custom onRequest and onResponse scripts on fetch and logs actions', async () => {
+    const config = createDefaultConfig();
+    config.rules.push(
+      createEmptyRule({
+        id: 'script-rule',
+        name: 'Custom Script Rule',
+        match: { matchType: 'contains', pattern: '/api/scripted' },
+        requestModify: {
+          script: {
+            enabled: true,
+            code: `
+              console.log('req script');
+              req.headers['x-from-script'] = '1';
+              req.bodyJson.added = true;
+              return req;
+            `,
+          },
+        },
+        responseModify: {
+          script: {
+            enabled: true,
+            code: `
+              res.status = 206;
+              res.bodyJson.scriptPatched = true;
+              return res;
+            `,
+          },
+        },
+      }),
+    );
+    runtime.setConfig(config);
+
+    const res = await window.fetch('/api/scripted', {
+      method: 'POST',
+      body: JSON.stringify({ initial: true }),
+    });
+
+    expect(mockOrigFetch).toHaveBeenCalledTimes(1);
+    const sentInit = mockOrigFetch.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(sentInit.body as string)).toEqual({
+      initial: true,
+      added: true,
+    });
+    expect(res.status).toBe(206);
+    expect(await res.json()).toEqual({
+      server: true,
+      user: { role: 'user' },
+      scriptPatched: true,
+    });
+
+    expect(capturedLogs).toHaveLength(1);
+    expect(capturedLogs[0]).toMatchObject({
+      level: 'info',
+      channel: 'fetch',
+      outcome: 'modified',
+      actions: ['requestScript', 'responseScript'],
+      statusCode: 206,
+    });
+    expect(capturedLogs[0]?.detail).toContain('[log] req script');
+  });
+
+  it('skips custom scripts on synchronous XHR and logs sync-xhr-script-skipped warning', () => {
+    const origSend = XMLHttpRequest.prototype.send;
+    const sendSpy = vi.fn();
+    runtime.uninstall();
+    XMLHttpRequest.prototype.send = sendSpy;
+
+    const localRuntime = installHttpHooks(window, createDefaultConfig(), {
+      onLog: (entry) => capturedLogs.push(entry),
+      executeScript: executeScriptInProcess,
+    });
+
+    try {
+      const config = createDefaultConfig();
+      config.rules.push(
+        createEmptyRule({
+          id: 'sync-xhr-rule',
+          name: 'Sync XHR Script Rule',
+          match: { matchType: 'contains', pattern: '/api/sync' },
+          requestModify: {
+            script: { enabled: true, code: 'return req;' },
+          },
+        }),
+      );
+      localRuntime.setConfig(config);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/sync', false);
+      xhr.send();
+
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      expect(capturedLogs).toHaveLength(1);
+      expect(capturedLogs[0]).toMatchObject({
+        level: 'warn',
+        channel: 'xhr',
+        outcome: 'skipped',
+        reasonCode: 'sync-xhr-script-skipped',
+      });
+    } finally {
+      localRuntime.uninstall();
+      XMLHttpRequest.prototype.send = origSend;
+    }
   });
 });

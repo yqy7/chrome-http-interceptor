@@ -7,6 +7,7 @@ import {
 
 const BADGE_STYLES: Record<RuleCapability, string> = {
   Redirect: 'bg-purple-50 text-purple-700 border-purple-200',
+  Script: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
   Header: 'bg-sky-50 text-sky-700 border-sky-200',
   Query: 'bg-violet-50 text-violet-700 border-violet-200',
   ReqBody: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -16,6 +17,7 @@ const BADGE_STYLES: Record<RuleCapability, string> = {
 
 const CAP_KEYS: Record<RuleCapability, I18nKey> = {
   Redirect: 'cap.Redirect',
+  Script: 'cap.Script',
   Header: 'cap.Header',
   Query: 'cap.Query',
   ReqBody: 'cap.ReqBody',

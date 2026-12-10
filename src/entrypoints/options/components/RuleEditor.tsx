@@ -27,6 +27,7 @@ import { hasUnsavedChanges, isRuleDirty } from '../draftState';
 import { BodyModifyEditor } from './BodyModifyEditor';
 import { HeaderTable, QueryParamTable } from './KeyValueTable';
 import { RedirectEditor } from './RedirectEditor';
+import { ScriptEditor } from './ScriptEditor';
 
 type TranslateFn = (key: I18nKey, params?: Record<string, string | number>) => string;
 
@@ -154,6 +155,32 @@ export function RuleEditor({
     if (redirectErrKey) {
       setValidationError(t(redirectErrKey));
       return;
+    }
+
+    const reqScript = draft.requestModify?.script;
+    if (reqScript?.enabled) {
+      if (!reqScript.code.trim()) {
+        setValidationError(t('script.errEmptyCode'));
+        return;
+      }
+      const tm = reqScript.timeoutMs ?? 3000;
+      if (tm < 100 || tm > 15000) {
+        setValidationError(t('script.errInvalidTimeout'));
+        return;
+      }
+    }
+
+    const respScript = draft.responseModify?.script;
+    if (respScript?.enabled) {
+      if (!respScript.code.trim()) {
+        setValidationError(t('script.errEmptyCode'));
+        return;
+      }
+      const tm = respScript.timeoutMs ?? 3000;
+      if (tm < 100 || tm > 15000) {
+        setValidationError(t('script.errInvalidTimeout'));
+        return;
+      }
     }
 
     setValidationError(null);
@@ -619,6 +646,23 @@ export function RuleEditor({
                     })
                   }
                 />
+                <ScriptEditor
+                  phase="request"
+                  value={
+                    draft.requestModify?.script ?? {
+                      enabled: false,
+                      code: '',
+                      timeoutMs: 3000,
+                    }
+                  }
+                  t={t}
+                  onChange={(script) =>
+                    setDraft({
+                      ...draft,
+                      requestModify: { ...draft.requestModify, script },
+                    })
+                  }
+                />
               </div>
             ) : (
               <div className="space-y-4">
@@ -736,6 +780,23 @@ export function RuleEditor({
                     setDraft({
                       ...draft,
                       responseModify: { ...draft.responseModify, body },
+                    })
+                  }
+                />
+                <ScriptEditor
+                  phase="response"
+                  value={
+                    draft.responseModify?.script ?? {
+                      enabled: false,
+                      code: '',
+                      timeoutMs: 3000,
+                    }
+                  }
+                  t={t}
+                  onChange={(script) =>
+                    setDraft({
+                      ...draft,
+                      responseModify: { ...draft.responseModify, script },
                     })
                   }
                 />
