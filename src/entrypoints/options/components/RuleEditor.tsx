@@ -168,6 +168,11 @@ export function RuleEditor({
         setValidationError(t('script.errInvalidTimeout'));
         return;
       }
+      const pr = reqScript.priority ?? 0;
+      if (!Number.isInteger(pr) || pr < -9999 || pr > 9999) {
+        setValidationError(t('script.errInvalidPriority'));
+        return;
+      }
     }
 
     const respScript = draft.responseModify?.script;
@@ -179,6 +184,11 @@ export function RuleEditor({
       const tm = respScript.timeoutMs ?? 3000;
       if (tm < 100 || tm > 15000) {
         setValidationError(t('script.errInvalidTimeout'));
+        return;
+      }
+      const pr = respScript.priority ?? 0;
+      if (!Number.isInteger(pr) || pr < -9999 || pr > 9999) {
+        setValidationError(t('script.errInvalidPriority'));
         return;
       }
     }

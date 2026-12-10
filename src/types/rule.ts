@@ -109,10 +109,16 @@ export interface RedirectModification {
   regexSubstitution?: string;
 }
 
+export type ScriptRunStage = 'before-declarative' | 'after-declarative';
+
 export interface ScriptModification {
   enabled: boolean;
   code: string;
   timeoutMs?: number;
+  /** Higher priority executes first (default 0; ties keep rule list order) */
+  priority?: number;
+  /** Relative execution stage vs declarative modifications (default 'after-declarative') */
+  runStage?: ScriptRunStage;
 }
 
 export interface RequestModification {
@@ -197,14 +203,26 @@ export function createEmptyRule(overrides?: Partial<InterceptRule>): InterceptRu
       queryParams: [],
       body: { mode: 'none' },
       redirect: { mode: 'none' },
-      script: { enabled: false, code: '', timeoutMs: 3000 },
+      script: {
+        enabled: false,
+        code: '',
+        timeoutMs: 3000,
+        priority: 0,
+        runStage: 'after-declarative',
+      },
     },
     responseModify: {
       shortCircuitMock: false,
       delayMs: 0,
       headers: [],
       body: { mode: 'none' },
-      script: { enabled: false, code: '', timeoutMs: 3000 },
+      script: {
+        enabled: false,
+        code: '',
+        timeoutMs: 3000,
+        priority: 0,
+        runStage: 'after-declarative',
+      },
     },
     createdAt: now,
     updatedAt: now,
@@ -302,13 +320,28 @@ function sanitizeRedirect(raw: unknown): RedirectModification {
 
 function sanitizeScript(raw: unknown): ScriptModification {
   if (!isObject(raw)) {
-    return { enabled: false, code: '', timeoutMs: 3000 };
+    return {
+      enabled: false,
+      code: '',
+      timeoutMs: 3000,
+      priority: 0,
+      runStage: 'after-declarative',
+    };
   }
   const timeoutRaw = typeof raw.timeoutMs === 'number' ? raw.timeoutMs : 3000;
+  const rawPriority =
+    typeof raw.priority === 'number' && Number.isFinite(raw.priority)
+      ? Math.trunc(raw.priority)
+      : 0;
+  const runStage: ScriptRunStage =
+    raw.runStage === 'before-declarative' ? 'before-declarative' : 'after-declarative';
+
   return {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : false,
     code: typeof raw.code === 'string' ? raw.code : '',
     timeoutMs: Math.min(15000, Math.max(100, timeoutRaw)),
+    priority: Math.min(9999, Math.max(-9999, rawPriority)),
+    runStage,
   };
 }
 

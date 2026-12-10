@@ -107,9 +107,24 @@ describe('Options New Rule Draft Flow', () => {
     const cloneScript = structuredClone(base);
     cloneScript.requestModify = {
       ...cloneScript.requestModify,
-      script: { enabled: true, code: 'return req;', timeoutMs: 3000 },
+      script: {
+        enabled: true,
+        code: 'return req;',
+        timeoutMs: 3000,
+        priority: 0,
+        runStage: 'after-declarative',
+      },
     };
     expect(isRuleDirty(base, cloneScript)).toBe(true);
+
+    // Priority & runStage change on existing script rule
+    const clonePriority = structuredClone(cloneScript);
+    clonePriority.requestModify!.script!.priority = 100;
+    expect(isRuleDirty(cloneScript, clonePriority)).toBe(true);
+
+    const cloneStage = structuredClone(cloneScript);
+    cloneStage.requestModify!.script!.runStage = 'before-declarative';
+    expect(isRuleDirty(cloneScript, cloneStage)).toBe(true);
   });
 
   it('guards navigation only when isDirty is true', () => {

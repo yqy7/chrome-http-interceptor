@@ -7,6 +7,8 @@ import { previewRedirectUrl } from '@/core/redirect';
 import {
   buildScriptRequestContext,
   buildScriptResponseContext,
+  collectOrderedScripts,
+  type OrderedScriptItem,
   type ScriptConsoleEntry,
   type ScriptExecutionRequest,
   type ScriptExecutionResult,
@@ -222,6 +224,201 @@ export function installHttpHooks(
 
   const xhrMetaMap = new WeakMap<XMLHttpRequest, XhrMeta>();
 
+  async function runRequestScriptPipeline(
+    items: OrderedScriptItem[],
+    channel: 'fetch' | 'xhr',
+    startTime: number,
+    actions: InterceptLogAction[],
+    initialState: {
+      url: string;
+      method: string;
+      reqCtx: ScriptRequestContext;
+      bodyCandidate: BodyInit | null | undefined;
+      detail: string | undefined;
+    },
+  ): Promise<{
+    url: string;
+    method: string;
+    reqCtx: ScriptRequestContext;
+    bodyCandidate: BodyInit | null | undefined;
+    detail: string | undefined;
+    scriptMutated: boolean;
+    mock?: {
+      rule: InterceptRule;
+      status: number;
+      statusText: string;
+      headers: Headers;
+      body: string;
+      delayMs: number;
+    };
+  }> {
+    let { url, method, reqCtx, bodyCandidate, detail } = initialState;
+    let scriptMutated = false;
+
+    if (items.length === 0 || !options?.executeScript) {
+      return { url, method, reqCtx, bodyCandidate, detail, scriptMutated };
+    }
+
+    for (const item of items) {
+      const execRes = await options.executeScript({
+        phase: 'request',
+        code: item.script.code,
+        timeoutMs: item.script.timeoutMs,
+        req: reqCtx,
+      });
+
+      const tag = `[P${item.priority}] ${item.rule.name}`;
+      detail = appendDetail(detail, tag);
+      detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
+
+      if (!execRes.ok) {
+        const errText = execRes.error ?? 'Script execution failed';
+        emitLog({
+          level: 'error',
+          channel,
+          method,
+          url,
+          ruleId: item.rule.id,
+          ruleName: item.rule.name,
+          outcome: 'error',
+          actions: [...actions],
+          reasonCode: 'script-error',
+          detail: appendDetail(tag, appendDetail(formatConsoleSummary(execRes.logs), errText)),
+          durationMs: Date.now() - startTime,
+        });
+        continue;
+      }
+
+      if (execRes.mock) {
+        addUniqueAction(actions, 'requestScript');
+        addUniqueAction(actions, 'shortCircuitMock');
+        const delayMs = execRes.mock.delayMs ?? 0;
+        if (delayMs > 0) {
+          addUniqueAction(actions, 'delay');
+        }
+        return {
+          url,
+          method,
+          reqCtx,
+          bodyCandidate,
+          detail,
+          scriptMutated: true,
+          mock: {
+            rule: item.rule,
+            status: execRes.mock.status ?? 200,
+            statusText: execRes.mock.statusText ?? 'OK',
+            headers: new targetWindow.Headers(
+              execRes.mock.headers ?? { 'content-type': 'application/json; charset=utf-8' },
+            ),
+            body: execRes.mock.body ?? '',
+            delayMs,
+          },
+        };
+      }
+
+      if (execRes.req) {
+        reqCtx = execRes.req;
+        url = execRes.req.url;
+        method = execRes.req.method.toUpperCase();
+        if (execRes.req.body !== undefined) {
+          bodyCandidate = execRes.req.body;
+        }
+        scriptMutated = true;
+        addUniqueAction(actions, 'requestScript');
+      }
+    }
+
+    return { url, method, reqCtx, bodyCandidate, detail, scriptMutated };
+  }
+
+  async function runResponseScriptPipeline(
+    items: OrderedScriptItem[],
+    channel: 'fetch' | 'xhr',
+    startTime: number,
+    actions: InterceptLogAction[],
+    reqCtx: ScriptRequestContext,
+    state: {
+      status: number;
+      statusText: string;
+      headers: Headers;
+      bodyText: string;
+      detail: string | undefined;
+    },
+  ): Promise<{
+    status: number;
+    statusText: string;
+    headers: Headers;
+    bodyText: string;
+    detail: string | undefined;
+    scriptMutated: boolean;
+  }> {
+    let { status, statusText, headers, bodyText, detail } = state;
+    let scriptMutated = false;
+
+    if (items.length === 0 || !options?.executeScript) {
+      return { status, statusText, headers, bodyText, detail, scriptMutated };
+    }
+
+    for (const item of items) {
+      const execRes = await options.executeScript({
+        phase: 'response',
+        code: item.script.code,
+        timeoutMs: item.script.timeoutMs,
+        req: reqCtx,
+        res: buildScriptResponseContext({
+          status,
+          statusText,
+          headers: headersToRecord(headers),
+          body: bodyText,
+        }),
+      });
+
+      const tag = `[P${item.priority}] ${item.rule.name}`;
+      detail = appendDetail(detail, tag);
+      detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
+
+      if (!execRes.ok) {
+        const errText = execRes.error ?? 'Response script execution failed';
+        emitLog({
+          level: 'error',
+          channel,
+          method: reqCtx.method,
+          url: reqCtx.url,
+          ruleId: item.rule.id,
+          ruleName: item.rule.name,
+          outcome: 'error',
+          actions: [...actions],
+          reasonCode: 'script-error',
+          detail: appendDetail(tag, appendDetail(formatConsoleSummary(execRes.logs), errText)),
+          statusCode: status,
+          durationMs: Date.now() - startTime,
+        });
+        continue;
+      }
+
+      if (execRes.res) {
+        status = execRes.res.status ?? status;
+        statusText = execRes.res.statusText ?? statusText;
+        if (execRes.res.body !== undefined) {
+          bodyText = execRes.res.body;
+        }
+        if (execRes.res.headers) {
+          for (const k of Array.from(headers.keys())) {
+            headers.delete(k);
+          }
+          for (const [k, v] of Object.entries(execRes.res.headers)) {
+            headers.set(k, v);
+          }
+          headers.delete('content-length');
+        }
+        scriptMutated = true;
+        addUniqueAction(actions, 'responseScript');
+      }
+    }
+
+    return { status, statusText, headers, bodyText, detail, scriptMutated };
+  }
+
   // Install fetch hook
   targetWindow.fetch = async function interceptedFetch(
     input: RequestInfo | URL,
@@ -262,35 +459,6 @@ export function installHttpHooks(
     const actions: InterceptLogAction[] = [];
     let warningReason: InterceptLogReasonCode | undefined;
     let detail: string | undefined;
-    let scriptErrorMessage: string | undefined;
-
-    // 1. Short-circuit mock
-    const mockRule = matchedRules.find((r) => r.responseModify?.shortCircuitMock);
-    if (mockRule) {
-      const mock = buildMockResponse(matchedRules);
-      if (mock.delayMs > 0) {
-        await sleep(mock.delayMs);
-        addUniqueAction(actions, 'delay');
-      }
-      addUniqueAction(actions, 'shortCircuitMock');
-      emitLog({
-        level: 'info',
-        channel: 'fetch',
-        method,
-        url: resolvedUrl,
-        ruleId: mockRule.id,
-        ruleName: mockRule.name,
-        outcome: 'mocked',
-        actions,
-        statusCode: mock.status,
-        durationMs: Date.now() - startTime,
-      });
-      return new targetWindow.Response(mock.bodyText, {
-        status: mock.status,
-        statusText: mock.statusText,
-        headers: mock.headers,
-      });
-    }
 
     // Track DNR redirect match for observability while letting network stack handle actual redirect
     const redirectRule = matchedRules.find(
@@ -304,24 +472,30 @@ export function installHttpHooks(
       }
     }
 
-    // 2. Request body & script modifications
     let nextInput: RequestInfo | URL = input;
     let nextInit: RequestInit | undefined = init ? { ...init } : undefined;
     let requestBodyChanged = false;
-    let currentBodyStr: string | undefined;
-    let reqContextForRespScript: ScriptRequestContext | undefined;
+    let reqScriptMutated = false;
+    let reqCtx: ScriptRequestContext;
 
     try {
       const hasReqBodyMod = matchedRules.some(
         (r) => r.requestModify?.body && r.requestModify.body.mode !== 'none',
       );
-      const reqScriptRules = matchedRules.filter(
-        (r) => r.requestModify?.script?.enabled && r.requestModify.script.code.trim(),
+      const beforeReqScripts = collectOrderedScripts(
+        matchedRules,
+        'request',
+        'before-declarative',
+      );
+      const afterReqScripts = collectOrderedScripts(
+        matchedRules,
+        'request',
+        'after-declarative',
       );
 
       let bodyCandidate: BodyInit | null | undefined = nextInit?.body;
       if (
-        (hasReqBodyMod || reqScriptRules.length > 0) &&
+        (hasReqBodyMod || beforeReqScripts.length > 0 || afterReqScripts.length > 0) &&
         method !== 'GET' &&
         method !== 'HEAD' &&
         bodyCandidate === undefined &&
@@ -335,6 +509,88 @@ export function installHttpHooks(
         }
       }
 
+      const baseHeaders = headersToRecord(
+        nextInit?.headers ??
+          (typeof Request !== 'undefined' && input instanceof Request
+            ? input.headers
+            : undefined),
+      );
+      reqCtx = buildScriptRequestContext({
+        url: resolvedUrl,
+        method,
+        headers: baseHeaders,
+        body: typeof bodyCandidate === 'string' ? bodyCandidate : undefined,
+      });
+
+      // Stage 1: before-declarative request scripts
+      const beforeStage = await runRequestScriptPipeline(
+        beforeReqScripts,
+        'fetch',
+        startTime,
+        actions,
+        { url: resolvedUrl, method, reqCtx, bodyCandidate, detail },
+      );
+      resolvedUrl = beforeStage.url;
+      method = beforeStage.method;
+      reqCtx = beforeStage.reqCtx;
+      bodyCandidate = beforeStage.bodyCandidate;
+      detail = beforeStage.detail;
+      if (beforeStage.scriptMutated) reqScriptMutated = true;
+
+      if (beforeStage.mock) {
+        if (beforeStage.mock.delayMs > 0) {
+          await sleep(beforeStage.mock.delayMs);
+        }
+        emitLog({
+          level: 'info',
+          channel: 'fetch',
+          method,
+          url: resolvedUrl,
+          ruleId: beforeStage.mock.rule.id,
+          ruleName: beforeStage.mock.rule.name,
+          outcome: 'mocked',
+          actions,
+          detail,
+          statusCode: beforeStage.mock.status,
+          durationMs: Date.now() - startTime,
+        });
+        return new targetWindow.Response(beforeStage.mock.body, {
+          status: beforeStage.mock.status,
+          statusText: beforeStage.mock.statusText,
+          headers: beforeStage.mock.headers,
+        });
+      }
+
+      // Stage 2: Declarative short-circuit mock
+      const mockRule = matchedRules.find((r) => r.responseModify?.shortCircuitMock);
+      if (mockRule) {
+        const mock = buildMockResponse(matchedRules);
+        if (mock.delayMs > 0) {
+          await sleep(mock.delayMs);
+          addUniqueAction(actions, 'delay');
+        }
+        addUniqueAction(actions, 'shortCircuitMock');
+        emitLog({
+          level: 'info',
+          channel: 'fetch',
+          method,
+          url: resolvedUrl,
+          ruleId: mockRule.id,
+          ruleName: mockRule.name,
+          outcome: 'mocked',
+          actions,
+          detail,
+          statusCode: mock.status,
+          durationMs: Date.now() - startTime,
+        });
+        return new targetWindow.Response(mock.bodyText, {
+          status: mock.status,
+          statusText: mock.statusText,
+          headers: mock.headers,
+        });
+      }
+
+      // Stage 3: Declarative request body modification
       if (hasReqBodyMod && method !== 'GET' && method !== 'HEAD') {
         for (const rule of matchedRules) {
           const res = modifyRequestBodyWithStatus(bodyCandidate, rule.requestModify?.body);
@@ -346,107 +602,63 @@ export function installHttpHooks(
             warningReason = res.warningReason;
           }
         }
-      }
-
-      if (typeof bodyCandidate === 'string') {
-        currentBodyStr = bodyCandidate;
-      }
-
-      const baseHeaders = headersToRecord(
-        nextInit?.headers ??
-          (typeof Request !== 'undefined' && input instanceof Request
-            ? input.headers
-            : undefined),
-      );
-      reqContextForRespScript = buildScriptRequestContext({
-        url: resolvedUrl,
-        method,
-        headers: baseHeaders,
-        body: currentBodyStr,
-      });
-
-      if (reqScriptRules.length > 0 && options?.executeScript) {
-        for (const rule of reqScriptRules) {
-          const scriptCfg = rule.requestModify!.script!;
-          const execRes = await options.executeScript({
-            phase: 'request',
-            code: scriptCfg.code,
-            timeoutMs: scriptCfg.timeoutMs,
-            req: reqContextForRespScript,
+        if (typeof bodyCandidate === 'string') {
+          reqCtx = buildScriptRequestContext({
+            url: resolvedUrl,
+            method,
+            headers: reqCtx.headers,
+            body: bodyCandidate,
           });
-          detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
-
-          if (!execRes.ok) {
-            scriptErrorMessage = execRes.error ?? 'Script execution failed';
-            detail = appendDetail(detail, scriptErrorMessage);
-            emitLog({
-              level: 'error',
-              channel: 'fetch',
-              method,
-              url: resolvedUrl,
-              ruleId: rule.id,
-              ruleName: rule.name,
-              outcome: 'error',
-              actions,
-              reasonCode: 'script-error',
-              detail,
-              durationMs: Date.now() - startTime,
-            });
-            return origFetch(nextInput, nextInit);
-          }
-
-          if (execRes.mock) {
-            addUniqueAction(actions, 'requestScript');
-            addUniqueAction(actions, 'shortCircuitMock');
-            const delayMs = execRes.mock.delayMs ?? 0;
-            if (delayMs > 0) {
-              await sleep(delayMs);
-              addUniqueAction(actions, 'delay');
-            }
-            const mockHeaders = new targetWindow.Headers(
-              execRes.mock.headers ?? { 'content-type': 'application/json; charset=utf-8' },
-            );
-            const mockStatus = execRes.mock.status ?? 200;
-            const mockStatusText = execRes.mock.statusText ?? 'OK';
-            const mockBody = execRes.mock.body ?? '';
-            emitLog({
-              level: 'info',
-              channel: 'fetch',
-              method,
-              url: resolvedUrl,
-              ruleId: rule.id,
-              ruleName: rule.name,
-              outcome: 'mocked',
-              actions,
-              detail,
-              statusCode: mockStatus,
-              durationMs: Date.now() - startTime,
-            });
-            return new targetWindow.Response(mockBody, {
-              status: mockStatus,
-              statusText: mockStatusText,
-              headers: mockHeaders,
-            });
-          }
-
-          if (execRes.req) {
-            reqContextForRespScript = execRes.req;
-            resolvedUrl = execRes.req.url;
-            method = execRes.req.method.toUpperCase();
-            if (execRes.req.body !== undefined) {
-              bodyCandidate = execRes.req.body;
-              currentBodyStr = execRes.req.body;
-            }
-            nextInit = nextInit ?? {};
-            nextInit.method = method;
-            nextInit.headers = execRes.req.headers;
-            if (method !== 'GET' && method !== 'HEAD' && bodyCandidate !== undefined) {
-              nextInit.body = bodyCandidate;
-            }
-            nextInput = resolvedUrl;
-            addUniqueAction(actions, 'requestScript');
-          }
         }
+      }
+
+      // Stage 4: after-declarative request scripts
+      const afterStage = await runRequestScriptPipeline(
+        afterReqScripts,
+        'fetch',
+        startTime,
+        actions,
+        { url: resolvedUrl, method, reqCtx, bodyCandidate, detail },
+      );
+      resolvedUrl = afterStage.url;
+      method = afterStage.method;
+      reqCtx = afterStage.reqCtx;
+      bodyCandidate = afterStage.bodyCandidate;
+      detail = afterStage.detail;
+      if (afterStage.scriptMutated) reqScriptMutated = true;
+
+      if (afterStage.mock) {
+        if (afterStage.mock.delayMs > 0) {
+          await sleep(afterStage.mock.delayMs);
+        }
+        emitLog({
+          level: 'info',
+          channel: 'fetch',
+          method,
+          url: resolvedUrl,
+          ruleId: afterStage.mock.rule.id,
+          ruleName: afterStage.mock.rule.name,
+          outcome: 'mocked',
+          actions,
+          detail,
+          statusCode: afterStage.mock.status,
+          durationMs: Date.now() - startTime,
+        });
+        return new targetWindow.Response(afterStage.mock.body, {
+          status: afterStage.mock.status,
+          statusText: afterStage.mock.statusText,
+          headers: afterStage.mock.headers,
+        });
+      }
+
+      if (reqScriptMutated) {
+        nextInit = nextInit ?? {};
+        nextInit.method = method;
+        nextInit.headers = reqCtx.headers;
+        if (method !== 'GET' && method !== 'HEAD' && bodyCandidate !== undefined) {
+          nextInit.body = bodyCandidate;
+        }
+        nextInput = resolvedUrl;
       } else if (requestBodyChanged) {
         if (typeof Request !== 'undefined' && input instanceof Request) {
           nextInput = new targetWindow.Request(input, {
@@ -506,7 +718,7 @@ export function installHttpHooks(
           url: resolvedUrl,
           ruleId: respMutators[0]!.id,
           ruleName: respMutators[0]!.name,
-          outcome: requestBodyChanged || actions.includes('requestScript') ? 'partial' : 'skipped',
+          outcome: requestBodyChanged || reqScriptMutated ? 'partial' : 'skipped',
           actions,
           reasonCode: 'opaque-no-cors',
           detail: appendDetail(detail, `response.type=${response.type}, status=${response.status}`),
@@ -550,23 +762,49 @@ export function installHttpHooks(
         return response;
       }
 
-      const respScriptRules = respMutators.filter(
-        (r) => r.responseModify?.script?.enabled && r.responseModify.script.code.trim(),
+      const beforeRespScripts = collectOrderedScripts(
+        respMutators,
+        'response',
+        'before-declarative',
+      );
+      const afterRespScripts = collectOrderedScripts(
+        respMutators,
+        'response',
+        'after-declarative',
       );
       const hasBodyChange =
-        respScriptRules.length > 0 ||
+        beforeRespScripts.length > 0 ||
+        afterRespScripts.length > 0 ||
         respMutators.some(
           (r) => r.responseModify?.body && r.responseModify.body.mode !== 'none',
         );
 
       let nextStatus = response.status;
       let nextStatusText = response.statusText;
-      const nextHeaders = new targetWindow.Headers(response.headers);
-      let nextBody: BodyInit | null = response.body;
-      let bodyText = '';
+      let nextHeaders = new targetWindow.Headers(response.headers);
+      let bodyText = hasBodyChange ? await response.text() : '';
+      let nextBody: BodyInit | null = hasBodyChange ? bodyText : response.body;
 
+      // Response Stage 1: before-declarative response scripts
+      if (beforeRespScripts.length > 0) {
+        const beforeRes = await runResponseScriptPipeline(
+          beforeRespScripts,
+          'fetch',
+          startTime,
+          actions,
+          reqCtx,
+          { status: nextStatus, statusText: nextStatusText, headers: nextHeaders, bodyText, detail },
+        );
+        nextStatus = beforeRes.status;
+        nextStatusText = beforeRes.statusText;
+        nextHeaders = beforeRes.headers;
+        bodyText = beforeRes.bodyText;
+        nextBody = bodyText;
+        detail = beforeRes.detail;
+      }
+
+      // Response Stage 2: Declarative response modifications
       if (hasBodyChange) {
-        bodyText = await response.text();
         let respBodyModified = false;
         for (const rule of respMutators) {
           const res = applyBodyModificationWithStatus(
@@ -603,67 +841,22 @@ export function installHttpHooks(
         }
       }
 
-      if (respScriptRules.length > 0 && options?.executeScript) {
-        for (const rule of respScriptRules) {
-          const scriptCfg = rule.responseModify!.script!;
-          const resCtx = buildScriptResponseContext({
-            status: nextStatus,
-            statusText: nextStatusText,
-            headers: headersToRecord(nextHeaders),
-            body: bodyText,
-          });
-          const execRes = await options.executeScript({
-            phase: 'response',
-            code: scriptCfg.code,
-            timeoutMs: scriptCfg.timeoutMs,
-            req: reqContextForRespScript!,
-            res: resCtx,
-          });
-          detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
-
-          if (!execRes.ok) {
-            scriptErrorMessage = execRes.error ?? 'Response script execution failed';
-            detail = appendDetail(detail, scriptErrorMessage);
-            emitLog({
-              level: 'error',
-              channel: 'fetch',
-              method,
-              url: resolvedUrl,
-              ruleId: rule.id,
-              ruleName: rule.name,
-              outcome: 'error',
-              actions,
-              reasonCode: 'script-error',
-              detail,
-              statusCode: nextStatus,
-              durationMs: Date.now() - startTime,
-            });
-            return new targetWindow.Response(nextBody, {
-              status: nextStatus,
-              statusText: nextStatusText,
-              headers: nextHeaders,
-            });
-          }
-
-          if (execRes.res) {
-            nextStatus = execRes.res.status ?? nextStatus;
-            nextStatusText = execRes.res.statusText ?? nextStatusText;
-            if (execRes.res.body !== undefined) {
-              bodyText = execRes.res.body;
-              nextBody = bodyText;
-            }
-            if (execRes.res.headers) {
-              for (const k of Array.from(nextHeaders.keys())) {
-                nextHeaders.delete(k);
-              }
-              for (const [k, v] of Object.entries(execRes.res.headers)) {
-                nextHeaders.set(k, v);
-              }
-              nextHeaders.delete('content-length');
-            }
-            addUniqueAction(actions, 'responseScript');
-          }
-        }
+      // Response Stage 3: after-declarative response scripts
+      if (afterRespScripts.length > 0) {
+        const afterRes = await runResponseScriptPipeline(
+          afterRespScripts,
+          'fetch',
+          startTime,
+          actions,
+          reqCtx,
+          { status: nextStatus, statusText: nextStatusText, headers: nextHeaders, bodyText, detail },
+        );
+        nextStatus = afterRes.status;
+        nextStatusText = afterRes.statusText;
+        nextHeaders = afterRes.headers;
+        bodyText = afterRes.bodyText;
+        nextBody = bodyText;
+        detail = afterRes.detail;
       }
 
       if (warningReason) {
@@ -847,40 +1040,6 @@ export function installHttpHooks(
     let warningReason: InterceptLogReasonCode | undefined;
     let detail: string | undefined;
 
-    // 1. Short-circuit mock XHR
-    const mockRule = matchedRules.find((r) => r.responseModify?.shortCircuitMock);
-    if (mockRule) {
-      const mock = buildMockResponse(matchedRules);
-      addUniqueAction(actions, 'shortCircuitMock');
-      if (mock.delayMs > 0) {
-        addUniqueAction(actions, 'delay');
-      }
-      fulfillSyntheticXhr(
-        this,
-        meta.url,
-        mock.status,
-        mock.statusText,
-        mock.headers,
-        mock.bodyText,
-        mock.delayMs,
-        () => {
-          emitLog({
-            level: 'info',
-            channel: 'xhr',
-            method: meta.method,
-            url: meta.url,
-            ruleId: mockRule.id,
-            ruleName: mockRule.name,
-            outcome: 'mocked',
-            actions,
-            statusCode: mock.status,
-            durationMs: Date.now() - startTime,
-          });
-        },
-      );
-      return;
-    }
-
     // Track DNR redirect match for observability
     const redirectRule = matchedRules.find(
       (r) => r.requestModify?.redirect && r.requestModify.redirect.mode !== 'none',
@@ -893,27 +1052,33 @@ export function installHttpHooks(
       }
     }
 
-    // 2. Declarative request body modification
-    let nextBody: Document | XMLHttpRequestBodyInit | null | undefined = body;
-    for (const rule of matchedRules) {
-      const res = modifyRequestBodyWithStatus(nextBody, rule.requestModify?.body);
-      if (res.modified) {
-        nextBody = res.body as Document | XMLHttpRequestBodyInit | null | undefined;
-        addUniqueAction(actions, 'requestBody');
-      } else if (res.warningReason && !warningReason) {
-        warningReason = res.warningReason;
-      }
-    }
-
-    // 3. Check custom request/response scripts
-    const reqScriptRules = matchedRules.filter(
-      (r) => r.requestModify?.script?.enabled && r.requestModify.script.code.trim(),
+    const beforeReqScripts = collectOrderedScripts(
+      matchedRules,
+      'request',
+      'before-declarative',
     );
-    const respScriptRules = matchedRules.filter(
-      (r) => r.responseModify?.script?.enabled && r.responseModify.script.code.trim(),
+    const afterReqScripts = collectOrderedScripts(
+      matchedRules,
+      'request',
+      'after-declarative',
     );
+    const beforeRespScripts = collectOrderedScripts(
+      matchedRules,
+      'response',
+      'before-declarative',
+    );
+    const afterRespScripts = collectOrderedScripts(
+      matchedRules,
+      'response',
+      'after-declarative',
+    );
+    const hasAnyScript =
+      beforeReqScripts.length > 0 ||
+      afterReqScripts.length > 0 ||
+      beforeRespScripts.length > 0 ||
+      afterRespScripts.length > 0;
 
-    if ((reqScriptRules.length > 0 || respScriptRules.length > 0) && options?.executeScript) {
+    if (hasAnyScript && options?.executeScript) {
       if (!meta.async) {
         emitLog({
           level: 'warn',
@@ -927,104 +1092,165 @@ export function installHttpHooks(
           reasonCode: 'sync-xhr-script-skipped',
           durationMs: Date.now() - startTime,
         });
-        return origXhrSend.call(this, nextBody);
+        return origXhrSend.call(this, body);
       }
 
       void (async () => {
         let finalUrl = meta.url;
         let finalMethod = meta.method;
-        let finalHeaders: Record<string, string> = { ...meta.requestHeaders };
-        let finalBodyStr = typeof nextBody === 'string' ? nextBody : undefined;
+        let bodyCandidate: BodyInit | null | undefined =
+          typeof body === 'string' ? body : (body as BodyInit | null | undefined);
         let reqCtx = buildScriptRequestContext({
           url: finalUrl,
           method: finalMethod,
-          headers: finalHeaders,
-          body: finalBodyStr,
+          headers: meta.requestHeaders,
+          body: typeof bodyCandidate === 'string' ? bodyCandidate : undefined,
         });
 
-        for (const rule of reqScriptRules) {
-          const scriptCfg = rule.requestModify!.script!;
-          const execRes = await options.executeScript!({
-            phase: 'request',
-            code: scriptCfg.code,
-            timeoutMs: scriptCfg.timeoutMs,
-            req: reqCtx,
-          });
-          detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
+        // Stage 1: before-declarative request scripts
+        const beforeStage = await runRequestScriptPipeline(
+          beforeReqScripts,
+          'xhr',
+          startTime,
+          actions,
+          { url: finalUrl, method: finalMethod, reqCtx, bodyCandidate, detail },
+        );
+        finalUrl = beforeStage.url;
+        finalMethod = beforeStage.method;
+        reqCtx = beforeStage.reqCtx;
+        bodyCandidate = beforeStage.bodyCandidate;
+        detail = beforeStage.detail;
 
-          if (!execRes.ok) {
-            detail = appendDetail(detail, execRes.error);
-            emitLog({
-              level: 'error',
-              channel: 'xhr',
-              method: finalMethod,
-              url: finalUrl,
-              ruleId: rule.id,
-              ruleName: rule.name,
-              outcome: 'error',
-              actions,
-              reasonCode: 'script-error',
-              detail,
-              durationMs: Date.now() - startTime,
-            });
-            origXhrSend.call(this, nextBody);
-            return;
-          }
-
-          if (execRes.mock) {
-            addUniqueAction(actions, 'requestScript');
-            addUniqueAction(actions, 'shortCircuitMock');
-            if ((execRes.mock.delayMs ?? 0) > 0) {
-              addUniqueAction(actions, 'delay');
-            }
-            const mockHeaders = new targetWindow.Headers(
-              execRes.mock.headers ?? { 'content-type': 'application/json; charset=utf-8' },
-            );
-            const mockStatus = execRes.mock.status ?? 200;
-            fulfillSyntheticXhr(
-              this,
-              finalUrl,
-              mockStatus,
-              execRes.mock.statusText ?? 'OK',
-              mockHeaders,
-              execRes.mock.body ?? '',
-              execRes.mock.delayMs ?? 0,
-              () => {
-                emitLog({
-                  level: 'info',
-                  channel: 'xhr',
-                  method: finalMethod,
-                  url: finalUrl,
-                  ruleId: rule.id,
-                  ruleName: rule.name,
-                  outcome: 'mocked',
-                  actions,
-                  detail,
-                  statusCode: mockStatus,
-                  durationMs: Date.now() - startTime,
-                });
-              },
-            );
-            return;
-          }
-
-          if (execRes.req) {
-            reqCtx = execRes.req;
-            finalUrl = execRes.req.url;
-            finalMethod = execRes.req.method.toUpperCase();
-            finalHeaders = execRes.req.headers;
-            if (execRes.req.body !== undefined) {
-              finalBodyStr = execRes.req.body;
-              nextBody = execRes.req.body;
-            }
-            addUniqueAction(actions, 'requestScript');
-          }
+        if (beforeStage.mock) {
+          fulfillSyntheticXhr(
+            this,
+            finalUrl,
+            beforeStage.mock.status,
+            beforeStage.mock.statusText,
+            beforeStage.mock.headers,
+            beforeStage.mock.body,
+            beforeStage.mock.delayMs,
+            () => {
+              emitLog({
+                level: 'info',
+                channel: 'xhr',
+                method: finalMethod,
+                url: finalUrl,
+                ruleId: beforeStage.mock!.rule.id,
+                ruleName: beforeStage.mock!.rule.name,
+                outcome: 'mocked',
+                actions,
+                detail,
+                statusCode: beforeStage.mock!.status,
+                durationMs: Date.now() - startTime,
+              });
+            },
+          );
+          return;
         }
 
-        if (respScriptRules.length === 0) {
+        // Stage 2: Declarative short-circuit mock
+        const mockRule = matchedRules.find((r) => r.responseModify?.shortCircuitMock);
+        if (mockRule) {
+          const mock = buildMockResponse(matchedRules);
+          addUniqueAction(actions, 'shortCircuitMock');
+          if (mock.delayMs > 0) addUniqueAction(actions, 'delay');
+          fulfillSyntheticXhr(
+            this,
+            finalUrl,
+            mock.status,
+            mock.statusText,
+            mock.headers,
+            mock.bodyText,
+            mock.delayMs,
+            () => {
+              emitLog({
+                level: 'info',
+                channel: 'xhr',
+                method: finalMethod,
+                url: finalUrl,
+                ruleId: mockRule.id,
+                ruleName: mockRule.name,
+                outcome: 'mocked',
+                actions,
+                detail,
+                statusCode: mock.status,
+                durationMs: Date.now() - startTime,
+              });
+            },
+          );
+          return;
+        }
+
+        // Stage 3: Declarative request body modification
+        let nextBody: Document | XMLHttpRequestBodyInit | null | undefined =
+          bodyCandidate as Document | XMLHttpRequestBodyInit | null | undefined;
+        for (const rule of matchedRules) {
+          const res = modifyRequestBodyWithStatus(nextBody, rule.requestModify?.body);
+          if (res.modified) {
+            nextBody = res.body as Document | XMLHttpRequestBodyInit | null | undefined;
+            addUniqueAction(actions, 'requestBody');
+          } else if (res.warningReason && !warningReason) {
+            warningReason = res.warningReason;
+          }
+        }
+        if (typeof nextBody === 'string') {
+          reqCtx = buildScriptRequestContext({
+            url: finalUrl,
+            method: finalMethod,
+            headers: reqCtx.headers,
+            body: nextBody,
+          });
+        }
+
+        // Stage 4: after-declarative request scripts
+        const afterStage = await runRequestScriptPipeline(
+          afterReqScripts,
+          'xhr',
+          startTime,
+          actions,
+          { url: finalUrl, method: finalMethod, reqCtx, bodyCandidate: nextBody as BodyInit, detail },
+        );
+        finalUrl = afterStage.url;
+        finalMethod = afterStage.method;
+        reqCtx = afterStage.reqCtx;
+        if (afterStage.scriptMutated && afterStage.bodyCandidate !== undefined) {
+          nextBody = afterStage.bodyCandidate as XMLHttpRequestBodyInit;
+        }
+        detail = afterStage.detail;
+
+        if (afterStage.mock) {
+          fulfillSyntheticXhr(
+            this,
+            finalUrl,
+            afterStage.mock.status,
+            afterStage.mock.statusText,
+            afterStage.mock.headers,
+            afterStage.mock.body,
+            afterStage.mock.delayMs,
+            () => {
+              emitLog({
+                level: 'info',
+                channel: 'xhr',
+                method: finalMethod,
+                url: finalUrl,
+                ruleId: afterStage.mock!.rule.id,
+                ruleName: afterStage.mock!.rule.name,
+                outcome: 'mocked',
+                actions,
+                detail,
+                statusCode: afterStage.mock!.status,
+                durationMs: Date.now() - startTime,
+              });
+            },
+          );
+          return;
+        }
+
+        if (beforeRespScripts.length === 0 && afterRespScripts.length === 0) {
           if (finalUrl !== meta.url || finalMethod !== meta.method) {
             origXhrOpen.call(this, finalMethod, finalUrl, true);
-            for (const [k, v] of Object.entries(finalHeaders)) {
+            for (const [k, v] of Object.entries(reqCtx.headers)) {
               origXhrSetRequestHeader.call(this, k, v);
             }
           }
@@ -1047,29 +1273,48 @@ export function installHttpHooks(
           return;
         }
 
-        // When response script is enabled on async XHR, run via origFetch so we can await sandbox before firing readyState=4
+        // Async XHR with response scripts: execute via origFetch and run staged response pipeline
         try {
           const fetchInit: RequestInit = {
             method: finalMethod,
-            headers: finalHeaders,
+            headers: reqCtx.headers,
           };
-          if (finalMethod !== 'GET' && finalMethod !== 'HEAD' && nextBody !== undefined && nextBody !== null) {
+          if (
+            finalMethod !== 'GET' &&
+            finalMethod !== 'HEAD' &&
+            nextBody !== undefined &&
+            nextBody !== null
+          ) {
             fetchInit.body = nextBody as BodyInit;
           }
           const fetched = await origFetch(finalUrl, fetchInit);
           let nextStatus = fetched.status;
           let nextStatusText = fetched.statusText;
-          const nextHeaders = new targetWindow.Headers(fetched.headers);
+          let nextHeaders = new targetWindow.Headers(fetched.headers);
           let bodyText = await fetched.text();
+
+          if (beforeRespScripts.length > 0) {
+            const beforeRes = await runResponseScriptPipeline(
+              beforeRespScripts,
+              'xhr',
+              startTime,
+              actions,
+              reqCtx,
+              { status: nextStatus, statusText: nextStatusText, headers: nextHeaders, bodyText, detail },
+            );
+            nextStatus = beforeRes.status;
+            nextStatusText = beforeRes.statusText;
+            nextHeaders = beforeRes.headers;
+            bodyText = beforeRes.bodyText;
+            detail = beforeRes.detail;
+          }
 
           for (const rule of matchedRules) {
             const resp = rule.responseModify;
             if (!resp) continue;
             const bodyRes = applyBodyModificationWithStatus(bodyText, resp.body);
             bodyText = bodyRes.text;
-            if (bodyRes.modified) {
-              addUniqueAction(actions, 'responseBody');
-            }
+            if (bodyRes.modified) addUniqueAction(actions, 'responseBody');
             if (resp.statusCode !== undefined) {
               nextStatus = resp.statusCode;
               addUniqueAction(actions, 'responseStatus');
@@ -1083,57 +1328,20 @@ export function installHttpHooks(
             }
           }
 
-          for (const rule of respScriptRules) {
-            const scriptCfg = rule.responseModify!.script!;
-            const execRes = await options.executeScript!({
-              phase: 'response',
-              code: scriptCfg.code,
-              timeoutMs: scriptCfg.timeoutMs,
-              req: reqCtx,
-              res: buildScriptResponseContext({
-                status: nextStatus,
-                statusText: nextStatusText,
-                headers: headersToRecord(nextHeaders),
-                body: bodyText,
-              }),
-            });
-            detail = appendDetail(detail, formatConsoleSummary(execRes.logs));
-
-            if (!execRes.ok) {
-              detail = appendDetail(detail, execRes.error);
-              emitLog({
-                level: 'error',
-                channel: 'xhr',
-                method: finalMethod,
-                url: finalUrl,
-                ruleId: rule.id,
-                ruleName: rule.name,
-                outcome: 'error',
-                actions,
-                reasonCode: 'script-error',
-                detail,
-                statusCode: nextStatus,
-                durationMs: Date.now() - startTime,
-              });
-              break;
-            }
-
-            if (execRes.res) {
-              nextStatus = execRes.res.status ?? nextStatus;
-              nextStatusText = execRes.res.statusText ?? nextStatusText;
-              if (execRes.res.body !== undefined) {
-                bodyText = execRes.res.body;
-              }
-              if (execRes.res.headers) {
-                for (const k of Array.from(nextHeaders.keys())) {
-                  nextHeaders.delete(k);
-                }
-                for (const [k, v] of Object.entries(execRes.res.headers)) {
-                  nextHeaders.set(k, v);
-                }
-              }
-              addUniqueAction(actions, 'responseScript');
-            }
+          if (afterRespScripts.length > 0) {
+            const afterRes = await runResponseScriptPipeline(
+              afterRespScripts,
+              'xhr',
+              startTime,
+              actions,
+              reqCtx,
+              { status: nextStatus, statusText: nextStatusText, headers: nextHeaders, bodyText, detail },
+            );
+            nextStatus = afterRes.status;
+            nextStatusText = afterRes.statusText;
+            nextHeaders = afterRes.headers;
+            bodyText = afterRes.bodyText;
+            detail = afterRes.detail;
           }
 
           fulfillSyntheticXhr(
@@ -1181,7 +1389,49 @@ export function installHttpHooks(
       return;
     }
 
-    // 4. Declarative response modification for real XHR
+    // Declarative-only XHR path (no scripts)
+    const mockRule = matchedRules.find((r) => r.responseModify?.shortCircuitMock);
+    if (mockRule) {
+      const mock = buildMockResponse(matchedRules);
+      addUniqueAction(actions, 'shortCircuitMock');
+      if (mock.delayMs > 0) addUniqueAction(actions, 'delay');
+      fulfillSyntheticXhr(
+        this,
+        meta.url,
+        mock.status,
+        mock.statusText,
+        mock.headers,
+        mock.bodyText,
+        mock.delayMs,
+        () => {
+          emitLog({
+            level: 'info',
+            channel: 'xhr',
+            method: meta.method,
+            url: meta.url,
+            ruleId: mockRule.id,
+            ruleName: mockRule.name,
+            outcome: 'mocked',
+            actions,
+            statusCode: mock.status,
+            durationMs: Date.now() - startTime,
+          });
+        },
+      );
+      return;
+    }
+
+    let nextBody: Document | XMLHttpRequestBodyInit | null | undefined = body;
+    for (const rule of matchedRules) {
+      const res = modifyRequestBodyWithStatus(nextBody, rule.requestModify?.body);
+      if (res.modified) {
+        nextBody = res.body as Document | XMLHttpRequestBodyInit | null | undefined;
+        addUniqueAction(actions, 'requestBody');
+      } else if (res.warningReason && !warningReason) {
+        warningReason = res.warningReason;
+      }
+    }
+
     const respMutators = matchedRules.filter(hasResponseMutation);
     let getModifiedText = (): string => '';
 

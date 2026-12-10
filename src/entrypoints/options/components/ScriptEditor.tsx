@@ -8,7 +8,7 @@ import type {
   ScriptPhase,
 } from '@/core/script/executor';
 import type { I18nKey } from '@/i18n';
-import type { ScriptModification } from '@/types/rule';
+import type { ScriptModification, ScriptRunStage } from '@/types/rule';
 
 type TranslateFn = (key: I18nKey, params?: Record<string, string | number>) => string;
 
@@ -57,7 +57,11 @@ export function ScriptEditor({
   const [showTester, setShowTester] = useState(false);
 
   const timeoutMs = value.timeoutMs ?? 3000;
+  const priority = value.priority ?? 0;
+  const runStage: ScriptRunStage = value.runStage ?? 'after-declarative';
   const timeoutInvalid = timeoutMs < 100 || timeoutMs > 15000;
+  const priorityInvalid =
+    !Number.isInteger(priority) || priority < -9999 || priority > 9999;
   const emptyCodeInvalid = value.enabled && !value.code.trim();
 
   const applyTemplate = (code: string) => {
@@ -108,7 +112,47 @@ export function ScriptEditor({
           </h3>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5" title={t('script.priorityHint')}>
+            <span className="text-[11px] text-slate-500">
+              {t('script.priorityLabel')}
+            </span>
+            <input
+              type="number"
+              min={-9999}
+              max={9999}
+              step={1}
+              value={priority}
+              onChange={(e) => {
+                const raw = e.target.value;
+                onChange({
+                  ...value,
+                  priority: raw === '' ? 0 : Number(raw),
+                });
+              }}
+              className="w-20 rounded border border-slate-200 px-2 py-0.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-slate-500">
+              {t('script.stageLabel')}
+            </span>
+            <select
+              value={runStage}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  runStage: e.target.value as ScriptRunStage,
+                })
+              }
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+            >
+              <option value="after-declarative">{t('script.stageAfter')}</option>
+              <option value="before-declarative">{t('script.stageBefore')}</option>
+            </select>
+          </div>
+
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] text-slate-500">
               {t('script.timeoutLabel')}
@@ -235,6 +279,11 @@ export function ScriptEditor({
       {timeoutInvalid && (
         <p className="mt-1.5 text-xs text-rose-600">
           {t('script.errInvalidTimeout')}
+        </p>
+      )}
+      {priorityInvalid && (
+        <p className="mt-1.5 text-xs text-rose-600">
+          {t('script.errInvalidPriority')}
         </p>
       )}
 

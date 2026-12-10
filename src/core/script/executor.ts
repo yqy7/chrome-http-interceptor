@@ -1,4 +1,54 @@
+import type {
+  InterceptRule,
+  ScriptModification,
+  ScriptRunStage,
+} from '@/types/rule';
+
 export type ScriptPhase = 'request' | 'response';
+
+export interface OrderedScriptItem {
+  rule: InterceptRule;
+  script: ScriptModification;
+  priority: number;
+  runStage: ScriptRunStage;
+  originalIndex: number;
+}
+
+export function collectOrderedScripts(
+  matchedRules: InterceptRule[],
+  phase: ScriptPhase,
+  stage: ScriptRunStage,
+): OrderedScriptItem[] {
+  const items: OrderedScriptItem[] = [];
+  matchedRules.forEach((rule, index) => {
+    const script =
+      phase === 'request'
+        ? rule.requestModify?.script
+        : rule.responseModify?.script;
+    if (!script?.enabled || !script.code.trim()) return;
+    const itemStage: ScriptRunStage =
+      script.runStage === 'before-declarative'
+        ? 'before-declarative'
+        : 'after-declarative';
+    if (itemStage !== stage) return;
+    const priority =
+      typeof script.priority === 'number' && Number.isFinite(script.priority)
+        ? Math.trunc(script.priority)
+        : 0;
+    items.push({
+      rule,
+      script,
+      priority,
+      runStage: itemStage,
+      originalIndex: index,
+    });
+  });
+
+  return items.sort((a, b) => {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return a.originalIndex - b.originalIndex;
+  });
+}
 
 export interface ScriptConsoleEntry {
   level: 'log' | 'info' | 'warn' | 'error';

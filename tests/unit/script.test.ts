@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildScriptRequestContext,
   buildScriptResponseContext,
+  collectOrderedScripts,
   executeScriptInProcess,
 } from '@/core/script/executor';
+import { createEmptyRule } from '@/types/rule';
 
 describe('Sandboxed Script Executor', () => {
   it('modifies request URL, query, headers, bodyJson and captures console logs', async () => {
@@ -126,5 +128,42 @@ describe('Sandboxed Script Executor', () => {
     });
     expect(timeoutRes.ok).toBe(false);
     expect(timeoutRes.error).toContain('timed out');
+  });
+
+  it('orders matched scripts by descending priority and preserves rule order on ties', () => {
+    const r1 = createEmptyRule({
+      id: 'r1',
+      name: 'Low Priority First',
+      requestModify: {
+        script: { enabled: true, code: 'return req;', priority: 50, runStage: 'after-declarative' },
+      },
+    });
+    const r2 = createEmptyRule({
+      id: 'r2',
+      name: 'High Priority Second',
+      requestModify: {
+        script: { enabled: true, code: 'return req;', priority: 200, runStage: 'after-declarative' },
+      },
+    });
+    const r3 = createEmptyRule({
+      id: 'r3',
+      name: 'Same Low Priority Third',
+      requestModify: {
+        script: { enabled: true, code: 'return req;', priority: 50, runStage: 'after-declarative' },
+      },
+    });
+    const r4 = createEmptyRule({
+      id: 'r4',
+      name: 'Before Declarative',
+      requestModify: {
+        script: { enabled: true, code: 'return req;', priority: 10, runStage: 'before-declarative' },
+      },
+    });
+
+    const afterItems = collectOrderedScripts([r1, r2, r3, r4], 'request', 'after-declarative');
+    expect(afterItems.map((i) => i.rule.id)).toEqual(['r2', 'r1', 'r3']);
+
+    const beforeItems = collectOrderedScripts([r1, r2, r3, r4], 'request', 'before-declarative');
+    expect(beforeItems.map((i) => i.rule.id)).toEqual(['r4']);
   });
 });

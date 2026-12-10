@@ -496,4 +496,151 @@ describe('Main World fetch & XHR Hooks', () => {
       XMLHttpRequest.prototype.send = origSend;
     }
   });
+
+  it('pipelines multi-rule onRequest and onResponse scripts by descending priority and respects before/after declarative stage', async () => {
+    const config = createDefaultConfig();
+
+    // Rule A (index 0, lower priority 50): runs AFTER rule B
+    const ruleA = createEmptyRule({
+      id: 'rule-a',
+      name: 'Rule A',
+      match: { matchType: 'contains', pattern: '/api/pipeline' },
+      requestModify: {
+        body: { mode: 'json-merge', jsonMerge: { declarative: true } },
+        script: {
+          enabled: true,
+          priority: 50,
+          runStage: 'after-declarative',
+          code: `
+            req.bodyJson.order.push('after-P50');
+            return req;
+          `,
+        },
+      },
+      responseModify: {
+        body: { mode: 'json-merge', jsonMerge: { respDeclarative: true } },
+        script: {
+          enabled: true,
+          priority: 50,
+          runStage: 'after-declarative',
+          code: `
+            res.bodyJson.respOrder.push('resp-P50');
+            return res;
+          `,
+        },
+      },
+    });
+
+    // Rule B (index 1, higher priority 200): runs BEFORE rule A
+    const ruleB = createEmptyRule({
+      id: 'rule-b',
+      name: 'Rule B',
+      match: { matchType: 'contains', pattern: '/api/pipeline' },
+      requestModify: {
+        script: {
+          enabled: true,
+          priority: 200,
+          runStage: 'after-declarative',
+          code: `
+            req.bodyJson.order.push('after-P200');
+            return req;
+          `,
+        },
+      },
+      responseModify: {
+        script: {
+          enabled: true,
+          priority: 200,
+          runStage: 'before-declarative',
+          code: `
+            res.bodyJson.respOrder = ['before-P200'];
+            return res;
+          `,
+        },
+      },
+    });
+
+    // Rule C (index 2, before-declarative request script): runs before declarative body merge
+    const ruleC = createEmptyRule({
+      id: 'rule-c',
+      name: 'Rule C',
+      match: { matchType: 'contains', pattern: '/api/pipeline' },
+      requestModify: {
+        script: {
+          enabled: true,
+          priority: 10,
+          runStage: 'before-declarative',
+          code: `
+            req.bodyJson.order = ['before-P10'];
+            return req;
+          `,
+        },
+      },
+    });
+
+    config.rules = [ruleA, ruleB, ruleC];
+    runtime.setConfig(config);
+
+    const res = await window.fetch('/api/pipeline', {
+      method: 'POST',
+      body: JSON.stringify({ order: [] }),
+    });
+
+    const sentBody = JSON.parse((mockOrigFetch.mock.calls[0]?.[1] as RequestInit).body as string);
+    expect(sentBody).toEqual({
+      order: ['before-P10', 'after-P200', 'after-P50'],
+      declarative: true,
+    });
+
+    expect(await res.json()).toEqual({
+      server: true,
+      user: { role: 'user' },
+      respDeclarative: true,
+      respOrder: ['before-P200', 'resp-P50'],
+    });
+  });
+
+  it('short-circuits immediately when high-priority onRequest script returns mock, skipping lower-priority scripts', async () => {
+    const config = createDefaultConfig();
+
+    const lowRule = createEmptyRule({
+      id: 'low',
+      name: 'Low Priority',
+      match: { matchType: 'contains', pattern: '/api/short-prio' },
+      requestModify: {
+        script: {
+          enabled: true,
+          priority: 10,
+          code: `throw new Error('Should not execute');`,
+        },
+      },
+    });
+
+    const highRule = createEmptyRule({
+      id: 'high',
+      name: 'High Priority Mock',
+      match: { matchType: 'contains', pattern: '/api/short-prio' },
+      requestModify: {
+        script: {
+          enabled: true,
+          priority: 100,
+          code: `return { mock: { status: 200, bodyJson: { winner: 'high-P100' } } };`,
+        },
+      },
+    });
+
+    config.rules = [lowRule, highRule];
+    runtime.setConfig(config);
+
+    const res = await window.fetch('/api/short-prio');
+    expect(mockOrigFetch).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ winner: 'high-P100' });
+    expect(capturedLogs).toHaveLength(1);
+    expect(capturedLogs[0]).toMatchObject({
+      level: 'info',
+      ruleId: 'high',
+      outcome: 'mocked',
+    });
+    expect(capturedLogs[0]?.detail).toContain('[P100] High Priority Mock');
+  });
 });
