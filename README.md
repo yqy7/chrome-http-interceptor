@@ -4,6 +4,28 @@ English | [简体中文](./README.zh-CN.md)
 
 A Manifest V3 Chrome extension for intercepting and modifying HTTP requests and responses using declarative URL matching rules.
 
+## Screenshots
+
+### Toolbar Popup
+Quickly toggle global interception, switch languages, enable/disable individual rules, and jump to the Workbench or Intercept Logs (with warning badge).
+
+<img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
+
+### Rule Workbench — URL Matching, Resource Types & Redirect Preview
+Configure `exact` / `contains` / `wildcard` / `regex` patterns, HTTP methods, `Resource Types (empty = all)`, and test live URL matching with real-time redirect target previews.
+
+![Rule Workbench & Redirect Preview](./docs/screenshots/en/rule-editor-redirect.png)
+
+### Custom JS Scripts (Offscreen + Sandboxed Iframe)
+Write `async/await` `onRequest` / `onResponse` scripts with configurable priority, execution order, templates, and a built-in dry-run tester powered by the real Offscreen + Sandbox runner.
+
+![Custom Script Editor & Dry-Run Tester](./docs/screenshots/en/script-editor.png)
+
+### Intercept Logs & Diagnostics
+Inspect recent `fetch` / `XHR` interceptions and browser-restricted diagnostics—including clear warnings when `fetch(..., { mode: "no-cors" })` returns an `opaque` response.
+
+![Intercept Logs & Diagnostics](./docs/screenshots/en/intercept-logs.png)
+
 ## Features
 
 - **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.

@@ -144,11 +144,23 @@ export default function App() {
   }, [loading, config.rules, t]);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !handledUrlAction.current) return;
     if (selectedRuleId && config.rules.some((r) => r.id === selectedRuleId)) {
       return;
     }
-    setSelectedRuleId(config.rules[0]?.id ?? null);
+    const params = new URLSearchParams(window.location.search);
+    const paramRuleId = params.get('ruleId');
+    if (
+      selectedRuleId === null &&
+      paramRuleId &&
+      config.rules.some((r) => r.id === paramRuleId)
+    ) {
+      setSelectedRuleId(paramRuleId);
+      return;
+    }
+    if (selectedRuleId !== null) {
+      setSelectedRuleId(config.rules[0]?.id ?? null);
+    }
   }, [loading, config.rules, selectedRuleId]);
 
   const selectedRule = useMemo(

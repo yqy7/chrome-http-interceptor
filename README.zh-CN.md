@@ -4,6 +4,28 @@
 
 一个基于 Manifest V3 的 Chrome 浏览器扩展，支持通过 URL 匹配规则拦截并修改 HTTP 请求头、Query 参数、请求体与响应返回值。
 
+## 界面预览
+
+### 工具栏弹窗（Popup）
+一键启停全局拦截、切换中英文界面、快速开关单条规则，并支持直达「管理规则」与带警告计数徽标的「日志」视图。
+
+<img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" width="390" />
+
+### 规则工作台：URL 匹配、资源类型过滤与重定向预览
+支持 `exact` / `contains` / `wildcard` / `regex` 匹配、HTTP 方法过滤、`Resource Types（留空 = 全部）` 过滤，以及即时 URL 匹配测试与重定向目标 URL 实时预览。
+
+![规则工作台与重定向预览](./docs/screenshots/zh/rule-editor-redirect.png)
+
+### 自定义脚本编辑器（Offscreen + Sandboxed Iframe）
+支持编写 `async/await` `onRequest` / `onResponse` 脚本，可配置优先级与相对声明式执行时机，并提供快捷模板与基于真实 Offscreen + 沙箱的在线试运行。
+
+![自定义脚本编辑器与在线试运行](./docs/screenshots/zh/script-editor.png)
+
+### 拦截日志与受限诊断
+实时展示近期 `fetch` / `XHR` 拦截记录，并对 `fetch(..., { mode: "no-cors" })` 返回 `opaque` 响应等浏览器受限跳过场景给出醒目诊断卡片。
+
+![拦截日志与诊断视图](./docs/screenshots/zh/intercept-logs.png)
+
 ## 功能特性
 
 - **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
