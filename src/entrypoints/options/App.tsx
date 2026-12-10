@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Shield } from 'lucide-react';
+import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
+import { useInterceptLogs } from '@/hooks/useInterceptLogs';
+import { useI18n } from '@/i18n/useI18n';
+import { createEmptyRule, type InterceptRule } from '@/types/rule';
+import { InterceptLogsView } from './components/InterceptLogsView';
+import { RuleEditor } from './components/RuleEditor';
+import { RuleSidebar } from './components/RuleSidebar';
+import { UnsavedChangesModal } from './components/UnsavedChangesModal';
+import { resolveGuardedTransition } from './draftState';
+
+function clearNewRuleUrlMarkers(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  let changed = false;
+  if (url.searchParams.get('action') === 'new') {
+    url.searchParams.delete('action');
+    changed = true;
+  }
+  if (url.hash === '#new') {
+    url.hash = '';
+    changed = true;
+  }
+  if (changed) {
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+}
+
+export default function App() {
+  const {
+    config,
+    loading,
+    setGlobalEnabled,
+    setLocale,
+    setLoggingEnabled,
+    toggleRule,
+    upsertRule,
+    deleteRule,
+    duplicateRule,
+    moveRule,
+    replaceConfig,
+  } = useInterceptorConfig();
+
+  const {
+    logs,
+    loading: logsLoading,
+    clearLogs,
+    warnErrorCount,
+  } = useInterceptLogs();
+
+  const { t, locale } = useI18n(
+    config.locale,
+    setLocale,
+    'app.workbenchTitle',
+  );
+
+  const [activeView, setActiveView] = useState<'rules' | 'logs'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#logs'
+      ? 'logs'
+      : 'rules',
+  );
+  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
+  const [draftNewRule, setDraftNewRule] = useState<InterceptRule | null>(null);
+  const [isEditorDirty, setIsEditorDirty] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const handledUrlAction = useRef(false);
+
+  // Protect browser tab close / refresh when unsaved edits exist
+  useEffect(() => {
+    if (!isEditorDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isEditorDirty]);
+
+  const runWithDirtyGuard = useCallback(
+    (action: () => void) => {
+      const res = resolveGuardedTransition(isEditorDirty, action);
+      if (res.needsConfirm) {
+        setPendingAction(() => res.pendingAction);
+        return;
+      }
+      action();
+    },
+    [isEditorDirty],
+  );
+
+  const startNewDraft = useCallback(() => {
+    const defaultName = t('options.defaultRuleName', {
+      index: config.rules.length + 1,
+    });
+    setDraftNewRule(createEmptyRule({ name: defaultName }));
+    setActiveView('rules');
+  }, [config.rules.length, t]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash === '#logs') {
+        setDraftNewRule(null);
+        setActiveView('logs');
+      } else if (window.location.hash === '#new') {
+        const defaultName = t('options.defaultRuleName', {
+          index: config.rules.length + 1,
+        });
+        setDraftNewRule(createEmptyRule({ name: defaultName }));
+        setActiveView('rules');
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [config.rules.length, t]);
+
+  useEffect(() => {
+    if (loading || handledUrlAction.current) return;
+    handledUrlAction.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const ruleId = params.get('ruleId');
+
+    if (action === 'new' || window.location.hash === '#new') {
+      const defaultName = t('options.defaultRuleName', {
+        index: config.rules.length + 1,
+      });
+      setDraftNewRule(createEmptyRule({ name: defaultName }));
+      setActiveView('rules');
+      return;
+    }
+
+    if (ruleId && config.rules.some((r) => r.id === ruleId)) {
+      setSelectedRuleId(ruleId);
+      setActiveView('rules');
+      return;
+    }
+
+    const firstRule = config.rules[0];
+    if (firstRule) {
+      setSelectedRuleId(firstRule.id);
+    }
+  }, [loading, config.rules, t]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (selectedRuleId && config.rules.some((r) => r.id === selectedRuleId)) {
+      return;
+    }
+    setSelectedRuleId(config.rules[0]?.id ?? null);
+  }, [loading, config.rules, selectedRuleId]);
+
+  const selectedRule = useMemo(
+    () => config.rules.find((r) => r.id === selectedRuleId) ?? null,
+    [config.rules, selectedRuleId],
+  );
+
+  const applyViewChange = (view: 'rules' | 'logs') => {
+    if (view === 'logs') {
+      setDraftNewRule(null);
+    }
+    setActiveView(view);
+    if (typeof window !== 'undefined') {
+      window.location.hash = view === 'logs' ? '#logs' : '';
+    }
+  };
+
+  const handleChangeView = (view: 'rules' | 'logs') => {
+    if (view === activeView) return;
+    runWithDirtyGuard(() => applyViewChange(view));
+  };
+
+  const handleSaveRule = async (updated: InterceptRule) => {
+    const isSavingNew = draftNewRule !== null && updated.id === draftNewRule.id;
+    await upsertRule(updated);
+    setIsEditorDirty(false);
+    if (isSavingNew) {
+      setDraftNewRule(null);
+      setSelectedRuleId(updated.id);
+      clearNewRuleUrlMarkers();
+    }
+  };
+
+  const handleDiscardDraft = () => {
+    runWithDirtyGuard(() => {
+      setDraftNewRule(null);
+      clearNewRuleUrlMarkers();
+    });
+  };
+
+  const handleDuplicateRule = (id: string) => {
+    runWithDirtyGuard(() => {
+      setDraftNewRule(null);
+      void duplicateRule(id).then((created) => {
+        if (created) {
+          setSelectedRuleId(created.id);
+          applyViewChange('rules');
+        }
+      });
+    });
+  };
+
+  const handleDeleteRule = async (id: string) => {
+    await deleteRule(id);
+    if (selectedRuleId === id) {
+      setSelectedRuleId(null);
+    }
+  };
+
+  const handleJumpToRule = (ruleId: string) => {
+    setDraftNewRule(null);
+    if (config.rules.some((r) => r.id === ruleId)) {
+      setSelectedRuleId(ruleId);
+    }
+    applyViewChange('rules');
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+        {t('app.workbenchLoading')}
+      </div>
+    );
+  }
+
+  const activeEditorRule = draftNewRule ?? selectedRule;
+
+  return (
+    <div className="flex h-screen w-full overflow-hidden bg-slate-100">
+      <RuleSidebar
+        config={config}
+        selectedRuleId={selectedRuleId}
+        draftNewRule={draftNewRule}
+        isEditorDirty={isEditorDirty}
+        activeView={activeView}
+        warnErrorCount={warnErrorCount}
+        locale={locale}
+        onChangeLocale={(next) => void setLocale(next)}
+        onChangeView={handleChangeView}
+        t={t}
+        onSelectRule={(id) => {
+          if (!draftNewRule && id === selectedRuleId && activeView === 'rules') {
+            return;
+          }
+          runWithDirtyGuard(() => {
+            setDraftNewRule(null);
+            clearNewRuleUrlMarkers();
+            setSelectedRuleId(id);
+            applyViewChange('rules');
+          });
+        }}
+        onCreateRule={() => runWithDirtyGuard(startNewDraft)}
+        onToggleGlobal={(val) => void setGlobalEnabled(val)}
+        onToggleRule={(id, val) => void toggleRule(id, val)}
+        onMoveRule={(id, dir) => void moveRule(id, dir)}
+        onDuplicateRule={handleDuplicateRule}
+        onDeleteRule={(id) => void handleDeleteRule(id)}
+        onImportConfig={(next) => {
+          runWithDirtyGuard(() => {
+            setDraftNewRule(null);
+            void replaceConfig(next);
+            setSelectedRuleId(next.rules[0]?.id ?? null);
+          });
+        }}
+      />
+
+      {activeView === 'logs' ? (
+        <InterceptLogsView
+          logs={logs}
+          loading={logsLoading}
+          loggingEnabled={config.loggingEnabled !== false}
+          onToggleLogging={(val) => void setLoggingEnabled(val)}
+          onClearLogs={() => void clearLogs()}
+          onJumpToRule={handleJumpToRule}
+          t={t}
+        />
+      ) : activeEditorRule ? (
+        <RuleEditor
+          rule={activeEditorRule}
+          isNewDraft={draftNewRule !== null}
+          onSave={handleSaveRule}
+          onDiscard={handleDiscardDraft}
+          onDirtyChange={setIsEditorDirty}
+          onGuardAction={runWithDirtyGuard}
+          t={t}
+        />
+      ) : (
+        <main className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
+            <Shield className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-slate-900">
+            {t('options.noRuleTitle')}
+          </h2>
+          <p className="mt-1 max-w-sm text-xs text-slate-500">
+            {t('options.noRuleDesc')}
+          </p>
+          <button
+            type="button"
+            onClick={() => runWithDirtyGuard(startNewDraft)}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{t('options.createFirstRule')}</span>
+          </button>
+        </main>
+      )}
+
+      <UnsavedChangesModal
+        open={pendingAction !== null}
+        isNewDraft={draftNewRule !== null}
+        onKeepEditing={() => setPendingAction(null)}
+        onDiscardChanges={() => {
+          const act = pendingAction;
+          setPendingAction(null);
+          setIsEditorDirty(false);
+          act?.();
+        }}
+        t={t}
+      />
+    </div>
+  );
+}

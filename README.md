@@ -1,0 +1,106 @@
+# Chrome HTTP Interceptor
+
+English | [简体中文](./README.zh-CN.md)
+
+A Manifest V3 Chrome extension for intercepting and modifying HTTP requests and responses using declarative URL matching rules.
+
+## Features
+
+- **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.
+- **Request Modification**:
+  - **URL Redirect**: Native MV3 redirects via `chrome.declarativeNetRequest` supporting full target URL (`url`), URL parts transform (`scheme`, `host`, `port`, `path`, merged atomically with `queryParams`), and regex capture-group substitution (`\1`, `\2`), complete with target preview and redirect-loop detection.
+  - **Request Headers**: `set`, `append`, or `remove` headers (including browser-restricted headers like `Origin`, `Referer`, `User-Agent`, `Cookie`) via `chrome.declarativeNetRequest`.
+  - **Query Parameters**: `set` or `remove` URL query parameters via `chrome.declarativeNetRequest`.
+  - **Request Body**: `replace`, `json-merge` (deep merge), and `json-path` (`set`/`remove` with dot and array index paths) via Main World `fetch` / `XMLHttpRequest` hooks.
+- **Response Modification & Mocking**:
+  - **Response Headers & Status Code**: Modify status code, status text, and response headers.
+  - **Response Body**: Full replacement, JSON deep merge, or JSONPath patching.
+  - **Short-Circuit Mock & Delay**: Return mocked responses directly without hitting the network, with optional simulated latency (ms).
+- **Real-Time Control**: Global enable/disable switch, per-rule toggle switches, priority ordering, and JSON config import/export.
+- **Intercept Logs & Diagnostics**: Isolated ring-buffer log storage (up to 200 entries) recording Main World `fetch`/`XHR` actions as well as browser-restricted skips/degradations—including `no-cors` opaque responses (`opaque-no-cors`), invalid JSON payloads (`invalid-json-body`), and unsupported binary/streaming bodies (`unsupported-body-type`).
+- **Bilingual i18n (`zh-CN` / `en`)**: Built-in Simplified Chinese and English UI with automatic browser language detection (`auto`) and instant switching in both Popup and Workbench, plus native Chrome `_locales` metadata (`__MSG_extName__`, `__MSG_extDescription__`, `__MSG_actionTitle__`).
+- **Strict CSP Compatible**: Uses declarative rules and `world: "MAIN"` content script injection without `eval` or inline `<script>` tags.
+
+## Architecture
+
+The extension uses a **dual-layer hybrid interception architecture** tailored for Manifest V3:
+
+1. **Network Layer (`chrome.declarativeNetRequest`)** — `src/core/dnr/` & `src/entrypoints/background.ts`
+   - Handles request headers, response headers, and query parameter transforms natively before requests leave the browser.
+   - Automatically splits rules that modify both headers and query params into separate DNR rules with distinct positive integer IDs.
+   - Skips `shortCircuitMock` rules since mocked responses are fulfilled directly in the Main World without hitting the network.
+2. **Main World Hook Layer (`window.fetch` & `XMLHttpRequest`)** — `src/core/hook/` & `src/entrypoints/hook.content.ts`
+   - Injected at `document_start` in `world: "MAIN"` alongside an Isolated World bridge (`src/entrypoints/bridge.content.ts`).
+   - Handles request body modification, response body/status modification, short-circuit mocking, and simulated delay, with a short initial handshake window to reduce `document_start` race conditions.
+
+## Project Structure
+
+```text
+public/
+├── _locales/
+│   ├── en/messages.json          # Chrome native English extension metadata
+│   └── zh_CN/messages.json       # Chrome native Simplified Chinese extension metadata
+└── icon/                         # Extension icons (16, 32, 48, 128 PNG)
+src/
+├── types/rule.ts                 # Core TypeScript rule & config models
+├── i18n/                         # Strongly-typed zh-CN / en dictionaries & React hook
+├── core/
+│   ├── matcher/                  # URL & method matching engine
+│   ├── body/                     # Body transformation (replace / json-merge / json-path)
+│   ├── dnr/                      # Rule -> declarativeNetRequest compiler
+│   ├── storage/                  # chrome.storage.local persistence & import/export
+│   └── hook/                     # Main World fetch/XHR interception engine
+├── hooks/useInterceptorConfig.ts # React config state & storage sync hook
+├── components/                   # Shared React UI components
+└── entrypoints/
+    ├── background.ts             # Service Worker: DNR sync & badge updates
+    ├── bridge.content.ts         # Isolated World -> Main World config bridge
+    ├── hook.content.ts           # Main World fetch/XHR interceptor
+    ├── popup/                    # Toolbar popup (global switch & quick rule toggles)
+    └── options/                  # Full React rule workbench (opens in dedicated tab)
+tests/
+└── unit/                         # Vitest unit tests (matcher, body, dnr, hook, i18n)
+```
+
+## Development & Build
+
+### Prerequisites
+
+- Node.js >= 20
+- pnpm >= 9
+
+### Commands
+
+```bash
+# Install dependencies
+pnpm install
+
+# Start development mode (watch & rebuild)
+pnpm dev
+
+# Run TypeScript type check
+pnpm typecheck
+
+# Run Vitest unit tests
+pnpm test
+
+# Build production MV3 extension
+pnpm build
+```
+
+## Load in Chrome
+
+1. Run `pnpm build`.
+2. Open `chrome://extensions` in Google Chrome.
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select:
+   ```text
+   .output/chrome-mv3
+   ```
+5. Pin **HTTP Interceptor** to the Chrome toolbar to use the Popup, or open **Workbench** for full rule editing.
+
+## Known MV3 Boundaries
+
+- **`no-cors` / Opaque Responses**: Per browser security rules, `fetch(..., { mode: 'no-cors' })` returns an opaque response whose body cannot be read or rewritten by Main World JavaScript; such responses pass through untouched.
+- **Non-JS Resource Requests**: Static assets (`<img>`, `<script>`, `<link>`, page navigations) bypass `fetch`/`XHR` hooks and are processed only by the `declarativeNetRequest` layer (headers and query parameters can still be modified; response body rewriting for static assets is not performed without `chrome.debugger`).
+- **DNR Regex Syntax**: Regex rules compiled to `declarativeNetRequest` must follow Chrome's RE2 syntax (no lookahead/lookbehind or backreferences).

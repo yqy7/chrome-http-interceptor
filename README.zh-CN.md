@@ -1,0 +1,106 @@
+# Chrome HTTP 拦截器
+
+[English](./README.md) | 简体中文
+
+一个基于 Manifest V3 的 Chrome 浏览器扩展，支持通过 URL 匹配规则拦截并修改 HTTP 请求头、Query 参数、请求体与响应返回值。
+
+## 功能特性
+
+- **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
+- **请求阶段修改**：
+  - **URL 重定向（Redirect）**：基于 `chrome.declarativeNetRequest` 原生实现重定向，支持完整目标 URL（`url`）、URL 部件改写（`scheme`/`host`/`port`/`path`，与 Query 参数原子合并）及正则捕获组替换（`\1`、`\2`），并在测试器中提供目标 URL 预览与潜在死循环预警。
+  - **请求头（Request Headers）**：通过 `chrome.declarativeNetRequest` 实现增、改、删（`set` / `append` / `remove`），支持修改 `Origin`、`Referer`、`User-Agent`、`Cookie` 等浏览器受限请求头。
+  - **Query 参数**：通过 `chrome.declarativeNetRequest` 自动新增、覆盖或移除 URL 查询参数。
+  - **请求体（Request Body）**：通过 Main World `fetch` / `XMLHttpRequest` Hook 支持全文替换（`replace`）、JSON 深合并（`json-merge`）及 JSONPath 局部补丁（`json-path`，支持点分路径与数组下标）。
+- **响应修改与本地 Mock**：
+  - **响应头与状态码**：修改 HTTP 状态码、状态文本及响应头。
+  - **响应体修改**：支持全文替换、JSON 深合并或 JSONPath 局部改写。
+  - **短路 Mock 与延迟模拟**：开启“短路 Mock”后可直接返回自定义响应而不发送真实网络请求，并支持配置模拟延迟（毫秒）。
+- **实时控制与配置管理**：全局拦截总开关、单条规则独立开关、规则优先级排序，以及配置 JSON 导入/导出。
+- **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）。
+- **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
+- **兼容严格 CSP**：全程采用声明式规则与原生 `world: "MAIN"` 内容脚本注入，不使用 `eval` 或内联 `<script>` 标签。
+
+## 技术架构
+
+插件针对 Chrome Manifest V3 的能力边界采用**双层协同混合拦截架构**：
+
+1. **网络层（`chrome.declarativeNetRequest`）** — `src/core/dnr/` 与 `src/entrypoints/background.ts`
+   - 在请求离开浏览器前于原生网络栈执行请求头、响应头和 Query 参数修改。
+   - 当同一条业务规则同时包含 Header 与 Query 修改时，编译器会自动将其拆分为两条具有不同正整数 ID 的 DNR 规则。
+   - 启用“短路 Mock”的规则不会生成多余的 DNR 规则，直接由 Main World 层合成响应返回。
+2. **页面 Main World Hook 层（`window.fetch` & `XMLHttpRequest`）** — `src/core/hook/` 与 `src/entrypoints/hook.content.ts`
+   - 在 `document_start` 时机以 `world: "MAIN"` 注入，配合 Isolated World 桥接脚本（`src/entrypoints/bridge.content.ts`）实时同步规则，开关规则无需刷新页面即可对后续请求生效。
+   - 负责请求体修改、响应体/状态码改写、短路 Mock 与延迟模拟，并提供短暂的初始化握手等待窗口以缓解 `document_start` 首包竞态。
+
+## 目录结构
+
+```text
+public/
+├── _locales/
+│   ├── en/messages.json          # Chrome 扩展原生英文名称与简介
+│   └── zh_CN/messages.json       # Chrome 扩展原生简体中文名称与简介
+└── icon/                         # 扩展图标（16 / 32 / 48 / 128 PNG）
+src/
+├── types/rule.ts                 # 核心 TypeScript 规则与配置数据模型
+├── i18n/                         # 强类型中英文词典与 React i18n Hook
+├── core/
+│   ├── matcher/                  # URL 与 HTTP Method 匹配引擎
+│   ├── body/                     # Body 改写引擎（replace / json-merge / json-path）
+│   ├── dnr/                      # 业务规则 -> declarativeNetRequest 编译器
+│   ├── storage/                  # chrome.storage.local 持久化与导入导出
+│   └── hook/                     # Main World fetch / XHR 拦截引擎
+├── hooks/useInterceptorConfig.ts # React 配置状态与存储同步 Hook
+├── components/                   # 共享 React UI 组件
+└── entrypoints/
+    ├── background.ts             # Service Worker：同步 DNR 规则与图标徽章
+    ├── bridge.content.ts         # Isolated World -> Main World 配置同步桥
+    ├── hook.content.ts           # Main World fetch / XHR 拦截入口
+    ├── popup/                    # 工具栏弹窗（全局开关与规则快捷启停）
+    └── options/                  # 独立标签页 React 完整规则工作台
+tests/
+└── unit/                         # Vitest 单元测试（matcher / body / dnr / hook / i18n）
+```
+
+## 本地开发与构建
+
+### 环境要求
+
+- Node.js >= 20
+- pnpm >= 9
+
+### 常用命令
+
+```bash
+# 安装依赖
+pnpm install
+
+# 启动开发模式（监听变更并自动构建）
+pnpm dev
+
+# 运行 TypeScript 类型检查
+pnpm typecheck
+
+# 运行 Vitest 单元测试
+pnpm test
+
+# 构建生产版 MV3 扩展
+pnpm build
+```
+
+## 在 Chrome 中加载
+
+1. 执行 `pnpm build` 生成构建产物。
+2. 在 Chrome 地址栏打开 `chrome://extensions`。
+3. 打开右上角的 **开发者模式（Developer mode）**。
+4. 点击 **加载已解压的扩展程序（Load unpacked）**，选择目录：
+   ```text
+   .output/chrome-mv3
+   ```
+5. 将 **HTTP 拦截器** 固定到浏览器工具栏即可通过 Popup 快速启停规则，或点击“工作台”在独立标签页中编辑完整规则。
+
+## MV3 已知边界说明
+
+- **`no-cors` / Opaque 响应**：受浏览器安全模型限制，`fetch(..., { mode: 'no-cors' })` 返回的 opaque 响应无法在页面 JS 中读取或替换响应体，将保持原样透传。
+- **非 JS 发起的静态资源请求**：`<img>`、`<script>`、`<link>` 及页面导航请求不经过 `fetch`/`XHR` Hook，仅由 `declarativeNetRequest` 层处理（仍可修改请求头、响应头与 Query 参数；在未引入 `chrome.debugger` 的前提下不对静态资源改写响应体）。
+- **DNR 正则语法限制**：编译至 `declarativeNetRequest` 的正则表达式需符合 Chrome RE2 语法（不支持零宽断言或反向引用）。

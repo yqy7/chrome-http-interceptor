@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "HTTP Interceptor",
+    "description": "Extension name shown in Chrome extensions page"
+  },
+  "extDescription": {
+    "message": "Intercept and modify HTTP request headers, query params, request bodies, and responses via URL matching rules.",
+    "description": "Extension description"
+  },
+  "actionTitle": {
+    "message": "HTTP Interceptor",
+    "description": "Toolbar icon tooltip"
+  }
+}

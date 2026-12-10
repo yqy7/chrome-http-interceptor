@@ -1,0 +1,7 @@
+export const BRIDGE_NAMESPACE = '__chrome_http_interceptor__';
+
+export const MSG_READY_REQUEST = 'INTERCEPTOR_READY_REQUEST';
+export const MSG_CONFIG_SYNC = 'INTERCEPTOR_CONFIG_SYNC';
+export const MSG_LOG_EVENT = 'INTERCEPTOR_LOG_EVENT';
+
+export const RUNTIME_MSG_APPEND_LOG = 'INTERCEPTOR_APPEND_LOG';

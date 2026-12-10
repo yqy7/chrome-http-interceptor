@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "HTTP 拦截器",
+    "description": "Chrome 扩展管理页显示的名称"
+  },
+  "extDescription": {
+    "message": "通过 URL 匹配规则拦截并修改 HTTP 请求头、Query 参数、请求体与响应返回值，支持规则独立启停与本地 Mock。",
+    "description": "扩展功能简介"
+  },
+  "actionTitle": {
+    "message": "HTTP 拦截器",
+    "description": "浏览器工具栏图标悬停标题"
+  }
+}
