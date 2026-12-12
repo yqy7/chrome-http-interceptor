@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
   ExternalLink,
   Search,
   Trash2,
@@ -9,6 +10,11 @@ import {
 } from 'lucide-react';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import type { I18nKey } from '@/i18n';
+import {
+  buildLogsExport,
+  deriveLogsExportFilename,
+} from '@/core/logs/export';
+import { triggerBlobDownload } from '@/core/devtools/export';
 import type {
   InterceptLogAction,
   InterceptLogEntry,
@@ -83,6 +89,13 @@ export function InterceptLogsView({
 }: InterceptLogsViewProps) {
   const [levelFilter, setLevelFilter] = useState<'all' | InterceptLogLevel>('all');
   const [search, setSearch] = useState('');
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!exportNotice) return;
+    const timer = setTimeout(() => setExportNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [exportNotice]);
 
   const warnErrorCount = useMemo(
     () => logs.filter((l) => l.level === 'warn' || l.level === 'error').length,
@@ -104,6 +117,20 @@ export function InterceptLogsView({
       );
     });
   }, [logs, levelFilter, search, t]);
+
+  const handleExportJson = () => {
+    if (filteredLogs.length === 0) return;
+    const now = new Date();
+    const payload = buildLogsExport(filteredLogs, {
+      exportedAt: now,
+      extensionVersion: chrome.runtime.getManifest().version,
+    });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    triggerBlobDownload(blob, deriveLogsExportFilename(now));
+    setExportNotice(t('logs.exportSuccess', { count: payload.count }));
+  };
 
   return (
     <div className="flex h-screen flex-1 flex-col overflow-hidden bg-slate-100 dark:bg-[#202124]">
@@ -139,6 +166,30 @@ export function InterceptLogsView({
               ariaLabel={t('logs.loggingToggle')}
             />
           </div>
+
+          <button
+            type="button"
+            disabled={filteredLogs.length === 0}
+            onClick={handleExportJson}
+            title={
+              filteredLogs.length === 0
+                ? t('logs.exportEmptyHint')
+                : t('logs.exportTooltip', { count: filteredLogs.length })
+            }
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{t('logs.exportBtn')}</span>
+          </button>
+
+          {exportNotice && (
+            <span
+              role="status"
+              className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+            >
+              {exportNotice}
+            </span>
+          )}
 
           <button
             type="button"

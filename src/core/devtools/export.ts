@@ -448,6 +448,93 @@ export function buildZipBytes(
   return output;
 }
 
+/** Name reserved for the self-describing ZIP manifest (kept at the archive root). */
+export const ASSETS_MANIFEST_FILENAME = 'manifest.json';
+export const ASSETS_MANIFEST_SCHEMA_VERSION = 1;
+
+export interface AssetManifestEntry {
+  /** Path inside the ZIP archive. */
+  path: string;
+  url: string;
+  method: string;
+  status: number;
+  mimeType?: string | null;
+  size?: number | null;
+  ruleId?: string;
+  ruleName?: string;
+  actions?: string[];
+}
+
+export interface AssetsManifestMeta {
+  generatedAt: string | number | Date;
+  extensionVersion: string;
+  sourceUrl: string | null;
+}
+
+export interface AssetsManifestFile {
+  schemaVersion: number;
+  generatedAt: string;
+  extensionVersion: string;
+  sourceUrl: string | null;
+  count: number;
+  assets: AssetManifestEntry[];
+}
+
+/**
+ * Resolves unique ZIP entry names using the same suffixing rule as
+ * {@link buildZipBytes} (`name (2).ext`, ...), so a manifest built from these
+ * paths always matches the files actually written into the archive.
+ * `reservedNames` lets callers keep a name free (e.g. `manifest.json`).
+ */
+export function resolveUniqueAssetNames(
+  names: ReadonlyArray<string>,
+  reservedNames: Iterable<string> = [],
+): string[] {
+  const usedNames = new Set(reservedNames);
+  return names.map((name) => deduplicateFilename(name, usedNames));
+}
+
+/**
+ * Builds the `manifest.json` document embedded at the root of the assets ZIP.
+ * Pure function: timestamps and extension version are supplied by the caller.
+ */
+export function buildAssetsManifest(
+  assets: ReadonlyArray<AssetManifestEntry>,
+  meta: AssetsManifestMeta,
+): AssetsManifestFile {
+  const generatedAtDate =
+    meta.generatedAt instanceof Date
+      ? meta.generatedAt
+      : new Date(meta.generatedAt);
+  const generatedAt = Number.isNaN(generatedAtDate.getTime())
+    ? new Date().toISOString()
+    : generatedAtDate.toISOString();
+
+  return {
+    schemaVersion: ASSETS_MANIFEST_SCHEMA_VERSION,
+    generatedAt,
+    extensionVersion: meta.extensionVersion,
+    sourceUrl: meta.sourceUrl ?? null,
+    count: assets.length,
+    assets: assets.map((asset) => {
+      const entry: AssetManifestEntry = {
+        path: asset.path,
+        url: asset.url,
+        method: (asset.method || 'GET').toUpperCase(),
+        status: asset.status,
+        mimeType: asset.mimeType ?? null,
+        size: asset.size ?? null,
+      };
+      if (asset.ruleId) entry.ruleId = asset.ruleId;
+      if (asset.ruleName) entry.ruleName = asset.ruleName;
+      if (asset.actions && asset.actions.length > 0) {
+        entry.actions = [...asset.actions];
+      }
+      return entry;
+    }),
+  };
+}
+
 export function createZipBlob(
   files: Array<{ name: string; data: Uint8Array }>,
 ): Blob {

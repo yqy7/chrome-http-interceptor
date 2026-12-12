@@ -45,6 +45,8 @@ import {
   setPendingRuleDraft,
 } from '@/core/devtools/prefill';
 import {
+  ASSETS_MANIFEST_FILENAME,
+  buildAssetsManifest,
   buildCurlCommand,
   buildImageDataUrl,
   classifyAssetCategory,
@@ -53,8 +55,10 @@ import {
   deriveFilenameFromEntry,
   isPreviewableImage,
   isSvgAsset,
+  resolveUniqueAssetNames,
   triggerBlobDownload,
 } from '@/core/devtools/export';
+import type { InterceptRule } from '@/types/rule';
 
 type MainView = 'requests' | 'assets';
 type ResourceFilter = 'all' | 'xhr' | 'doc' | 'js' | 'css' | 'img' | 'other';
@@ -113,6 +117,45 @@ function formatUrlDisplay(rawUrl: string): { path: string; host: string } {
   } catch {
     return { path: rawUrl, host: '' };
   }
+}
+
+function collectRuleActions(rule: InterceptRule): string[] {
+  const actions: string[] = [];
+  const request = rule.requestModify;
+  const response = rule.responseModify;
+
+  if (request?.blockRequest) actions.push('block');
+  if (request?.redirect && request.redirect.mode !== 'none') actions.push('redirect');
+  if (request?.script?.enabled) actions.push('requestScript');
+  if (request?.body && request.body.mode !== 'none') actions.push('requestBody');
+  if (response?.script?.enabled) actions.push('responseScript');
+  if (response?.body && response.body.mode !== 'none') actions.push('responseBody');
+  if (response?.statusCode !== undefined) actions.push('responseStatus');
+  if ((response?.headers?.filter((h) => h.name.trim().length > 0).length ?? 0) > 0) {
+    actions.push('responseHeaders');
+  }
+  if (response?.shortCircuitMock) actions.push('shortCircuitMock');
+  if ((response?.delayMs ?? 0) > 0) actions.push('delay');
+
+  return actions;
+}
+
+/** Reads the inspected page URL; resolves `null` when it is unavailable. */
+function readInspectedSourceUrl(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const inspected = chrome.devtools?.inspectedWindow;
+    if (!inspected || typeof inspected.eval !== 'function') {
+      resolve(null);
+      return;
+    }
+    try {
+      inspected.eval('location.href', (result) => {
+        resolve(typeof result === 'string' && result ? result : null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 function tryPrettyBody(body?: string): string {
@@ -475,7 +518,12 @@ export function App() {
     setExportingZip(true);
     setZipNotice(null);
     try {
-      const files: Array<{ name: string; data: Uint8Array }> = [];
+      const prepared: Array<{
+        req: CapturedNetworkRequest;
+        body: string;
+        encoding?: string;
+        baseName: string;
+      }> = [];
       let skipped = 0;
 
       for (const req of selectedReqs) {
@@ -484,16 +532,61 @@ export function App() {
           skipped += 1;
           continue;
         }
-        files.push({
-          name: deriveFilenameFromEntry(req),
-          data: decodeCapturedContentToBytes(body, encoding),
-        });
+        prepared.push({ req, body, encoding, baseName: deriveFilenameFromEntry(req) });
       }
 
-      if (files.length === 0) {
+      if (prepared.length === 0) {
         setZipNotice(t('devtools.assetsSkippedNotice', { count: skipped }));
         return;
       }
+
+      // Resolve names up front (reserving the manifest) so manifest paths
+      // always match the files actually present in the archive.
+      const resolvedNames = resolveUniqueAssetNames(
+        prepared.map((item) => item.baseName),
+        [ASSETS_MANIFEST_FILENAME],
+      );
+
+      const files: Array<{ name: string; data: Uint8Array }> = prepared.map(
+        (item, index) => ({
+          name: resolvedNames[index]!,
+          data: decodeCapturedContentToBytes(item.body, item.encoding),
+        }),
+      );
+
+      const manifestAssets = prepared.map((item, index) => {
+        const matchedRule = findMatchingRules(
+          item.req.url,
+          item.req.method,
+          config.rules,
+          item.req.resourceType,
+        )[0];
+        return {
+          path: resolvedNames[index]!,
+          url: item.req.url,
+          method: item.req.method,
+          status: item.req.status,
+          mimeType: item.req.mimeType ?? null,
+          size: item.req.size ?? null,
+          ...(matchedRule
+            ? {
+                ruleId: matchedRule.id,
+                ruleName: matchedRule.name,
+                actions: collectRuleActions(matchedRule),
+              }
+            : {}),
+        };
+      });
+
+      const manifest = buildAssetsManifest(manifestAssets, {
+        generatedAt: new Date(),
+        extensionVersion: chrome.runtime.getManifest().version,
+        sourceUrl: await readInspectedSourceUrl(),
+      });
+      files.push({
+        name: ASSETS_MANIFEST_FILENAME,
+        data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)),
+      });
 
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
@@ -507,7 +600,7 @@ export function App() {
     } finally {
       setExportingZip(false);
     }
-  }, [requests, selectedAssetIds, exportingZip, ensureEntryContent, t]);
+  }, [requests, selectedAssetIds, exportingZip, ensureEntryContent, t, config.rules]);
 
   const handleOpenWorkbench = useCallback(() => {
     chrome.runtime.openOptionsPage();

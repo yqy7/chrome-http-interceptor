@@ -191,6 +191,11 @@ export const en = {
   'logs.warnErrorCount': '{count} warning/error',
   'logs.loggingToggle': 'Collect Logs',
   'logs.clearBtn': 'Clear Logs',
+  'logs.exportBtn': 'Export JSON',
+  'logs.exportTooltip':
+    'Export current filtered results ({count} entries, no binary content)',
+  'logs.exportEmptyHint': 'No logs match the current filter to export',
+  'logs.exportSuccess': 'Exported {count} log entries as JSON',
   'logs.searchPlaceholder': 'Filter by URL, rule name, page URL, or reason...',
   'logs.filterAll': 'All',
   'logs.filterInfo': 'Success',

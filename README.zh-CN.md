@@ -26,7 +26,7 @@
 ![自定义脚本编辑器与在线试运行](./docs/screenshots/zh/script-editor.png)
 
 ### 拦截日志与受限诊断
-实时展示近期 `fetch` / `XHR` 拦截记录，并对 `fetch(..., { mode: "no-cors" })` 返回 `opaque` 响应等浏览器受限跳过场景给出醒目诊断卡片。
+实时展示近期 `fetch` / `XHR` 拦截记录，并对 `fetch(..., { mode: "no-cors" })` 返回 `opaque` 响应等浏览器受限跳过场景给出醒目诊断卡片。支持将当前筛选结果导出为 JSON 文件，包含时间戳、命中规则、生效动作与文本诊断信息（绝不内嵌二进制内容）。
 
 ![拦截日志与诊断视图](./docs/screenshots/zh/intercept-logs.png)
 
@@ -51,7 +51,7 @@
 - **实时控制与配置管理**：全局拦截总开关、单条规则独立开关、**工作台侧边栏与 Popup 均支持拖拽调整规则优先级**（保留 `↑` / `↓` 按钮作为键盘与无障碍备用路径）、**Popup 与工作台内删除规则均提供二次确认**，以及配置 JSON 导入/导出。
 - **拖拽排序与安全删除**：拖动每行左侧的 `⋮⋮` 手柄即可排序，拖动过程中以蓝色插入线预览落点；在搜索过滤视图中拖拽时，会按真实 `config.rules` 下标映射，不会打乱被隐藏的规则。排序结果写入 `chrome.storage.local` 并立即重建 DNR 规则（`priority = 10000 - index`）。Popup 与工作台侧边栏每行的红色垃圾桶按钮都会打开带规则名称的二次确认层，未点击「删除」前不会执行删除，`Esc`、取消按钮或点击遮罩均可取消。
 - **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。
-- **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）。
+- **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）；支持将当前筛选结果导出为自包含 JSON（含 `schemaVersion`、导出时间、扩展版本与每条的生效动作/状态码/诊断信息），文本请求体/响应体超过 32 KiB 时截断并标记 `truncated`，二进制内容绝不 base64 内嵌。
 - **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
 - **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，内置 **CodeMirror 6**（JSON / JavaScript 语法高亮与统一浅色编辑体验），通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
 - **兼容严格 CSP**：声明式规则与自定义脚本均不向目标页面注入内联 `<script>` 或执行 `eval`；自定义脚本在 Chrome 隔离沙箱页（`origin: "null"`）中运行，完全不受目标网页严格 CSP 限制（注：同步 XHR `async=false` 无法异步等待沙箱，将安全跳过并记录警告日志）。
@@ -62,7 +62,7 @@
 2. **监听与筛选控制**：支持**录制中 / 已暂停**切换、**清空**列表、**保留日志（Preserve log）**（页面刷新/跳转时不清空）、按 URL / 方法 / 状态码实时过滤、按资源类型胶囊筛选（`全部` / `Fetch/XHR` / `文档` / `JS` / `CSS` / `图片` / `其他`），并在请求列表与详情中直观高亮已命中的拦截规则。
 3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 替换 URL / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数、Body 旁的**修改 / 移除 / 在规则中修改**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。
 4. **三端联动浅色 / 深色主题**：可在 Options 工作台或 DevTools 面板顶栏随时切换 `自动 / 浅色 / 深色`（`Auto / Light / Dark`），配置实时同步至 `chrome.storage.local`，**Options、Popup 与 DevTools 三个界面立即联动切换**（`自动`模式下 DevTools 优先跟随 Chrome DevTools 主题，Options/Popup 跟随系统 `prefers-color-scheme`）。
-5. **资源预览与一键导出（零新增权限）**：在请求详情顶栏支持一键 **复制 URL**、**复制 cURL** 与 **保存响应**；在 **响应（Response）** Tab 中可直接渲染 PNG/JPG/WebP/GIF/ICO/SVG 图片预览（展示像素尺寸与 SVG 预览/源码切换）；切换到顶部 **资源预览（Assets）** 视图可按图片/JSON/脚本/样式/字体分类浏览已捕获资源，支持单文件保存与多选批量导出为标准 `.zip` 压缩包。
+5. **资源预览与一键导出（零新增权限）**：在请求详情顶栏支持一键 **复制 URL**、**复制 cURL** 与 **保存响应**；在 **响应（Response）** Tab 中可直接渲染 PNG/JPG/WebP/GIF/ICO/SVG 图片预览（展示像素尺寸与 SVG 预览/源码切换）；切换到顶部 **资源预览（Assets）** 视图可按图片/JSON/脚本/样式/字体分类浏览已捕获资源，支持单文件保存与多选批量导出为标准 `.zip` 压缩包；压缩包根目录会自动附带 `manifest.json` 清单，记录每个文件的路径、URL、方法、状态码、MIME、大小与命中规则信息，使导出包自包含、可追溯。
 
 ## 技术架构
 
