@@ -2,7 +2,11 @@
 
 English | [简体中文](./README.zh-CN.md)
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
+
 A Manifest V3 Chrome extension for intercepting and modifying HTTP requests and responses using declarative URL matching rules.
+
+> **Chrome Web Store:** [Install HTTP Interceptor](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
 ## Screenshots
 
@@ -111,7 +115,15 @@ pnpm test
 pnpm build
 ```
 
-## Load in Chrome
+## Installation
+
+### Option 1: Install from Chrome Web Store (Recommended)
+
+1. Visit the [HTTP Interceptor page on Chrome Web Store](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp).
+2. Click **Add to Chrome** to install.
+3. Pin **HTTP Interceptor** to the Chrome toolbar to use the Popup, or click **Manage Rules** to open the full Workbench in a dedicated tab.
+
+### Option 2: Load Unpacked from Source (Development)
 
 1. Run `pnpm build`.
 2. Open `chrome://extensions` in Google Chrome.

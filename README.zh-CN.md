@@ -2,7 +2,11 @@
 
 [English](./README.md) | 简体中文
 
+[![Chrome 应用商店](https://img.shields.io/badge/Chrome%20%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-%E7%AB%8B%E5%8D%B3%E5%AE%89%E8%A3%85-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
+
 一个基于 Manifest V3 的 Chrome 浏览器扩展，支持通过 URL 匹配规则拦截并修改 HTTP 请求头、Query 参数、请求体与响应返回值。
+
+> **Chrome 应用商店直达安装：** [HTTP Interceptor（Chrome Web Store）](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
 ## 界面预览
 
@@ -111,7 +115,15 @@ pnpm test
 pnpm build
 ```
 
-## 在 Chrome 中加载
+## 安装与使用
+
+### 方式一：从 Chrome 应用商店一键安装（推荐）
+
+1. 打开 [Chrome 应用商店 — HTTP Interceptor](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)。
+2. 点击 **添加至 Chrome（Add to Chrome）** 即可完成安装。
+3. 将 **HTTP 拦截器** 固定到浏览器工具栏即可通过 Popup 快速启停规则，或点击 **管理规则** 在独立标签页中打开完整工作台。
+
+### 方式二：本地源码构建加载已解压扩展程序（开发模式）
 
 1. 执行 `pnpm build` 生成构建产物。
 2. 在 Chrome 地址栏打开 `chrome://extensions`。
