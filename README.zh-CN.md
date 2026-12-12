@@ -50,6 +50,7 @@
   - **短路 Mock 与延迟模拟**：开启“短路 Mock”后可直接返回自定义响应而不发送真实网络请求，并支持配置模拟延迟（毫秒）。
 - **实时控制与配置管理**：全局拦截总开关、单条规则独立开关、**工作台侧边栏与 Popup 均支持拖拽调整规则优先级**（保留 `↑` / `↓` 按钮作为键盘与无障碍备用路径）、**Popup 与工作台内删除规则均提供二次确认**，以及配置 JSON 导入/导出。
 - **拖拽排序与安全删除**：拖动每行左侧的 `⋮⋮` 手柄即可排序，拖动过程中以蓝色插入线预览落点；在搜索过滤视图中拖拽时，会按真实 `config.rules` 下标映射，不会打乱被隐藏的规则。排序结果写入 `chrome.storage.local` 并立即重建 DNR 规则（`priority = 10000 - index`）。Popup 与工作台侧边栏每行的红色垃圾桶按钮都会打开带规则名称的二次确认层，未点击「删除」前不会执行删除，`Esc`、取消按钮或点击遮罩均可取消。
+- **Popup Cookie 管理（`cookies` 权限）**：Popup 新增「Cookie」切换页，可查看当前页面携带的 Cookie（名称、值、域名、路径、过期时间、`HttpOnly` / `Secure` / `SameSite`），支持即时搜索、超长值展开/折叠、逐值「显示/隐藏」眼睛按钮（便于截图脱敏）、复制值，以及新建 / 编辑 / 删除（删除需二次确认）。工具栏可将当前筛选结果批量复制为 `Cookie:` 请求头、JSON 或可直接执行的 `curl -b '...'` 命令。本次新增的 `cookies` 权限仅用于通过 `chrome.cookies` 在本地读取和修改 Cookie，不会上传任何数据。
 - **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。
 - **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）；支持将当前筛选结果导出为自包含 JSON（含 `schemaVersion`、导出时间、扩展版本与每条的生效动作/状态码/诊断信息），文本请求体/响应体超过 32 KiB 时截断并标记 `truncated`，二进制内容绝不 base64 内嵌。清空日志同样需要二次确认：确认层会显示当前日志总条数，未点击「清空」前不会删除任何记录，`Esc`、取消按钮或点击遮罩均可取消。
 - **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
@@ -90,6 +91,7 @@ src/
 ├── core/
 │   ├── matcher/                  # URL 与 HTTP Method 匹配引擎
 │   ├── body/                     # Body 改写引擎（replace / json-merge / json-path）
+│   ├── cookies/                  # Popup Cookie 管理数据层（chrome.cookies）
 │   ├── dnr/                      # 业务规则 -> declarativeNetRequest 编译器
 │   ├── rules/                    # 纯函数规则列表操作（拖拽重排 / 删除）
 │   ├── storage/                  # chrome.storage.local 持久化与导入导出

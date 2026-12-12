@@ -1,5 +1,6 @@
 import { useMemo, useReducer, useRef, useState } from 'react';
 import {
+  Cookie,
   FileText,
   GripVertical,
   Search,
@@ -18,6 +19,7 @@ import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useInterceptLogs } from '@/hooks/useInterceptLogs';
 import { useI18n } from '@/i18n/useI18n';
 import type { InterceptRule } from '@/types/rule';
+import { CookieView } from './CookieView';
 import {
   createDeleteConfirmState,
   deleteConfirmReducer,
@@ -40,6 +42,7 @@ export default function App() {
   useAppTheme(config.theme);
   const { warnErrorCount } = useInterceptLogs();
   const { t, locale } = useI18n(config.locale, setLocale, 'app.name');
+  const [view, setView] = useState<'rules' | 'cookies'>('rules');
   const [query, setQuery] = useState('');
   const [deleteState, dispatchDelete] = useReducer(
     deleteConfirmReducer,
@@ -116,7 +119,41 @@ export default function App() {
         </div>
       </header>
 
-      {/* Search */}
+      {/* View Switcher */}
+      <div className="border-b border-slate-200 bg-white px-3 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]">
+        <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-1 dark:bg-[#202124]">
+          <button
+            type="button"
+            onClick={() => setView('rules')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+              view === 'rules'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>{t('popup.tabRules')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('cookies')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+              view === 'cookies'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+            }`}
+          >
+            <Cookie className="h-3.5 w-3.5" />
+            <span>{t('popup.tabCookies')}</span>
+          </button>
+        </div>
+      </div>
+
+      {view === 'cookies' ? (
+        <CookieView t={t} />
+      ) : (
+        <>
+          {/* Search */}
       <div className="border-b border-slate-200 bg-white px-3 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
@@ -276,6 +313,8 @@ export default function App() {
           )}
         </button>
       </footer>
+        </>
+      )}
 
       <ConfirmDialog
         open={deleteState.pending !== null}

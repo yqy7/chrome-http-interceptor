@@ -14,6 +14,7 @@ All user-configured interception rules, UI language preferences (`auto` / `zh-CN
 - **`declarativeNetRequest` & `declarativeNetRequestWithHostAccess`**: Used to apply your configured URL redirects, request/response header modifications, and query parameter transforms natively in the browser network layer.
 - **`storage`**: Used solely to persist your local rules, preferences, and local diagnostic logs in `chrome.storage.local`.
 - **`offscreen`**: Used to host the isolated extension sandbox iframe (`sandbox.html`) when you enable custom `onRequest` / `onResponse` JavaScript scripts.
+- **`cookies`**: Used only by the optional Popup Cookie manager to read, create, edit, and delete cookies for the active tab through `chrome.cookies`. All cookie data stays on your device and is never uploaded or transmitted.
 - **`<all_urls>` (Host Permissions)**: Required because user-defined URL matching rules can target any domain or API endpoint you choose to debug or mock.
 
 ## 4. No Remote Code Execution
@@ -41,6 +42,7 @@ https://github.com/yqy7/chrome-http-interceptor
 - **`declarativeNetRequest` 与 `declarativeNetRequestWithHostAccess`**：用于在浏览器原生网络层执行您配置的 URL 重定向、请求头/响应头修改及 Query 参数变换。
 - **`storage`**：仅用于在 `chrome.storage.local` 中持久化您的本地规则配置、语言设置及本地诊断日志。
 - **`offscreen`**：仅在您启用自定义 `onRequest` / `onResponse` 脚本时，用于在后台托管隔离的扩展沙箱页面（`sandbox.html`）。
+- **`cookies`**：仅用于 Popup 中可选的 Cookie 管理视图，通过 `chrome.cookies` 读取、新建、编辑和删除当前标签页的 Cookie；所有 Cookie 数据仅保留在本机，绝不上传或外传。
 - **`<all_urls>`（主机权限）**：由于用户自定义的 URL 匹配规则需要支持任意联调域名或 API 接口，因此需要声明通配主机权限；扩展仅在命中您主动启用且匹配的规则时才会对请求生效。
 
 ## 4. 不加载或执行任何远程代码

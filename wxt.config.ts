@@ -19,6 +19,7 @@ export default defineConfig({
       'declarativeNetRequestWithHostAccess',
       'storage',
       'offscreen',
+      'cookies',
     ],
     host_permissions: ['<all_urls>'],
     sandbox: {
