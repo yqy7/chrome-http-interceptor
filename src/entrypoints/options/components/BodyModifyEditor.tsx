@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, Wand2 } from 'lucide-react';
+import { CodeEditor } from '@/components/CodeEditor';
+import { detectJsonOrTextLanguage } from '@/components/codeEditorUtils';
 import type { I18nKey } from '@/i18n';
 import type {
   BodyModification,
@@ -172,15 +174,17 @@ export function BodyModifyEditor({
 
       {value.mode === 'replace' && (
         <div>
-          <textarea
-            rows={7}
+          <CodeEditor
             value={value.content ?? ''}
-            onChange={(e) => {
+            onChange={(next) => {
               setJsonError(null);
-              onChange({ ...value, mode: 'replace', content: e.target.value });
+              onChange({ ...value, mode: 'replace', content: next });
             }}
+            language={detectJsonOrTextLanguage(value.content, { emptyAsJson: true })}
+            theme="light"
+            minHeight="150px"
+            maxHeight="320px"
             placeholder={t('body.replacePlaceholder')}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
         </div>
       )}
@@ -190,12 +194,14 @@ export function BodyModifyEditor({
           <p className="mb-1.5 text-[11px] text-slate-500">
             {t('body.jsonMergeHint')}
           </p>
-          <textarea
-            rows={6}
+          <CodeEditor
             value={mergeText}
-            onChange={(e) => handleMergeTextChange(e.target.value)}
+            onChange={handleMergeTextChange}
+            language="json"
+            theme="light"
+            minHeight="135px"
+            maxHeight="300px"
             placeholder={t('body.jsonMergePlaceholder')}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
         </div>
       )}

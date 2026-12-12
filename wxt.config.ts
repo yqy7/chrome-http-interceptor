@@ -6,6 +6,9 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   vite: () => ({
     plugins: [tailwindcss()],
+    build: {
+      chunkSizeWarningLimit: 650,
+    },
   }),
   manifest: {
     default_locale: 'en',

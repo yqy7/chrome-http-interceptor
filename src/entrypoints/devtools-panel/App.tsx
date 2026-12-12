@@ -17,6 +17,8 @@ import {
   Monitor,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { CodeEditor } from '@/components/CodeEditor';
+import { detectJsonOrTextLanguage } from '@/components/codeEditorUtils';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useI18n } from '@/i18n/useI18n';
@@ -892,9 +894,14 @@ export function App() {
                           {t('devtools.noRequestBody')}
                         </p>
                       ) : (
-                        <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-[#3c4043] dark:bg-[#1a1b1e] dark:text-[#e8eaed]">
-                          {tryPrettyBody(selectedRequest.requestBody)}
-                        </pre>
+                        <CodeEditor
+                          value={tryPrettyBody(selectedRequest.requestBody)}
+                          language={detectJsonOrTextLanguage(selectedRequest.requestBody)}
+                          theme={resolvedTheme}
+                          readOnly
+                          minHeight="120px"
+                          maxHeight="420px"
+                        />
                       )}
                     </section>
                   </>
@@ -947,9 +954,16 @@ export function App() {
                         {t('devtools.noResponseBody')}
                       </p>
                     ) : (
-                      <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-[#3c4043] dark:bg-[#1a1b1e] dark:text-[#e8eaed]">
-                        {tryPrettyBody(selectedRequest.responseBody)}
-                      </pre>
+                      <CodeEditor
+                        value={tryPrettyBody(selectedRequest.responseBody)}
+                        language={detectJsonOrTextLanguage(selectedRequest.responseBody, {
+                          mimeType: selectedRequest.mimeType,
+                        })}
+                        theme={resolvedTheme}
+                        readOnly
+                        minHeight="140px"
+                        maxHeight="520px"
+                      />
                     )}
                   </section>
                 )}

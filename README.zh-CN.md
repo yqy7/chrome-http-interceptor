@@ -51,7 +51,7 @@
 - **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。
 - **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）。
 - **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
-- **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
+- **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，内置 **CodeMirror 6**（JSON / JavaScript 语法高亮与统一浅色编辑体验），通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
 - **兼容严格 CSP**：声明式规则与自定义脚本均不向目标页面注入内联 `<script>` 或执行 `eval`；自定义脚本在 Chrome 隔离沙箱页（`origin: "null"`）中运行，完全不受目标网页严格 CSP 限制（注：同步 XHR `async=false` 无法异步等待沙箱，将安全跳过并记录警告日志）。
 
 ## DevTools 网络监听面板

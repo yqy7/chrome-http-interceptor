@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Code2, Play, Terminal } from 'lucide-react';
+import { CodeEditor } from '@/components/CodeEditor';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { RUNTIME_MSG_EXEC_SCRIPT } from '@/core/hook/protocol';
 import type {
@@ -260,17 +261,18 @@ export function ScriptEditor({
         )}
       </div>
 
-      <textarea
-        rows={8}
+      <CodeEditor
         value={value.code}
-        onChange={(e) => onChange({ ...value, code: e.target.value })}
+        onChange={(code) => onChange({ ...value, code })}
+        language="javascript"
+        theme="light"
+        minHeight="180px"
+        maxHeight="360px"
         placeholder={
           phase === 'request'
             ? t('script.codePlaceholderReq')
             : t('script.codePlaceholderResp')
         }
-        spellCheck={false}
-        className="w-full rounded-md border border-slate-200 bg-slate-900 p-3 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
       />
 
       {emptyCodeInvalid && (
@@ -324,12 +326,13 @@ export function ScriptEditor({
                 <label className="mb-1 block text-[11px] font-medium text-slate-600">
                   {t('script.testSampleReq')}
                 </label>
-                <textarea
-                  rows={5}
+                <CodeEditor
                   value={sampleReqText}
-                  onChange={(e) => setSampleReqText(e.target.value)}
-                  spellCheck={false}
-                  className="w-full rounded border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
+                  onChange={setSampleReqText}
+                  language="json"
+                  theme="light"
+                  minHeight="120px"
+                  maxHeight="220px"
                 />
               </div>
 
@@ -338,12 +341,13 @@ export function ScriptEditor({
                   <label className="mb-1 block text-[11px] font-medium text-slate-600">
                     {t('script.testSampleRes')}
                   </label>
-                  <textarea
-                    rows={5}
+                  <CodeEditor
                     value={sampleResText}
-                    onChange={(e) => setSampleResText(e.target.value)}
-                    spellCheck={false}
-                    className="w-full rounded border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
+                    onChange={setSampleResText}
+                    language="json"
+                    theme="light"
+                    minHeight="120px"
+                    maxHeight="220px"
                   />
                 </div>
               )}
@@ -356,11 +360,34 @@ export function ScriptEditor({
                     <p className="mb-1 text-[11px] font-semibold text-slate-600">
                       {t('script.testConsole')}
                     </p>
-                    <pre className="max-h-24 overflow-y-auto rounded bg-slate-900 p-2 font-mono text-[11px] text-slate-200">
-                      {testResult.logs
-                        .map((l) => `[${l.level}] ${l.text}`)
-                        .join('\n')}
-                    </pre>
+                    <div className="max-h-28 space-y-1 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-800">
+                      {testResult.logs.map((l, idx) => {
+                        const badgeClass =
+                          l.level === 'error'
+                            ? 'bg-rose-100 text-rose-700'
+                            : l.level === 'warn'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-200/80 text-slate-700';
+                        const textClass =
+                          l.level === 'error'
+                            ? 'text-rose-700'
+                            : l.level === 'warn'
+                              ? 'text-amber-800'
+                              : 'text-slate-800';
+                        return (
+                          <div key={idx} className="flex items-start gap-1.5 leading-relaxed">
+                            <span
+                              className={`shrink-0 rounded px-1 py-0.2 text-[10px] font-semibold uppercase ${badgeClass}`}
+                            >
+                              {l.level}
+                            </span>
+                            <span className={`break-all whitespace-pre-wrap ${textClass}`}>
+                              {l.text}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
@@ -369,8 +396,8 @@ export function ScriptEditor({
                     {t('script.testOutput')}
                   </p>
                   {testResult.ok ? (
-                    <pre className="max-h-40 overflow-y-auto rounded bg-emerald-50 p-2 font-mono text-[11px] text-emerald-900">
-                      {JSON.stringify(
+                    <CodeEditor
+                      value={JSON.stringify(
                         testResult.mock
                           ? { mock: testResult.mock }
                           : phase === 'request'
@@ -379,9 +406,14 @@ export function ScriptEditor({
                         null,
                         2,
                       )}
-                    </pre>
+                      language="json"
+                      theme="light"
+                      readOnly
+                      minHeight="80px"
+                      maxHeight="220px"
+                    />
                   ) : (
-                    <pre className="rounded bg-rose-50 p-2 font-mono text-[11px] text-rose-700">
+                    <pre className="rounded border border-rose-200 bg-rose-50 p-2 font-mono text-[11px] text-rose-700">
                       {testResult.error}
                     </pre>
                   )}
