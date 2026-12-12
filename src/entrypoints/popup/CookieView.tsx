@@ -11,7 +11,9 @@ import {
 } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Globe,
@@ -20,6 +22,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -33,6 +36,7 @@ import {
 import {
   type CookieSameSite,
   type DisplayCookie,
+  type DisplayCookiePartitionKey,
   getCookieUrl,
   isValidCookieDomain,
   isValidCookiePath,
@@ -40,6 +44,7 @@ import {
   listCookies,
   normalizeCookiePath,
   removeCookie,
+  removeCookies,
   saveCookie,
   toErrorMessage,
 } from '@/core/cookies';
@@ -50,8 +55,16 @@ import {
   formatExpiry,
   truncateCookieValue,
 } from '@/core/cookies/format';
+import {
+  deriveCookieExportFilename,
+  normalizePartitionTopLevelSite,
+  serializeCookiesAsJson,
+  serializeCookiesAsNetscape,
+} from '@/core/cookies/serialize';
+import { triggerBlobDownload } from '@/core/download';
 import type { I18nKey } from '@/i18n';
 import { COOKIE_FIELD_HINTS } from './cookieFieldHints';
+import { CookieImportDialog } from './CookieImportDialog';
 
 type Translate = (
   key: I18nKey,
@@ -64,6 +77,13 @@ interface CookieViewProps {
 
 type DeleteState = PendingConfirmState<DisplayCookie>;
 
+interface BulkDeleteRequest {
+  cookies: DisplayCookie[];
+  filtered: boolean;
+}
+
+type BulkDeleteState = PendingConfirmState<BulkDeleteRequest>;
+
 function cookieDeleteReducer(
   state: DeleteState,
   action: PendingConfirmAction<DisplayCookie>,
@@ -71,8 +91,26 @@ function cookieDeleteReducer(
   return pendingConfirmReducer(state, action);
 }
 
+function bulkDeleteReducer(
+  state: BulkDeleteState,
+  action: PendingConfirmAction<BulkDeleteRequest>,
+): BulkDeleteState {
+  return pendingConfirmReducer(state, action);
+}
+
 function cookieKey(cookie: DisplayCookie): string {
-  return `${cookie.storeId}::${cookie.domain}::${cookie.path}::${cookie.name}`;
+  return `${cookie.storeId}::${cookie.domain}::${cookie.path}::${cookie.name}::${
+    cookie.partitionKey?.topLevelSite ?? ''
+  }`;
+}
+
+/** Short host label for the partition badge (full value stays in the tip). */
+function partitionHostLabel(partitionKey: DisplayCookiePartitionKey): string {
+  try {
+    return new URL(partitionKey.topLevelSite).hostname || partitionKey.topLevelSite;
+  } catch {
+    return partitionKey.topLevelSite;
+  }
 }
 
 function sameSiteLabel(sameSite: CookieSameSite, t: Translate): string {
@@ -149,6 +187,13 @@ export function CookieView({ t }: CookieViewProps) {
     cookieDeleteReducer,
     createPendingConfirmState<DisplayCookie>(),
   );
+  const [bulkDeleteState, dispatchBulkDelete] = useReducer(
+    bulkDeleteReducer,
+    createPendingConfirmState<BulkDeleteRequest>(),
+  );
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const feedbackTimer = useRef<number | null>(null);
 
   const showFeedback = useCallback((message: string, ok = true) => {
@@ -167,6 +212,17 @@ export function CookieView({ t }: CookieViewProps) {
     },
     [],
   );
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onMouseDown = (event: MouseEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [exportOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -265,6 +321,7 @@ export function CookieView({ t }: CookieViewProps) {
         domain: cookie.domain,
         path: cookie.path,
         secure: cookie.secure,
+        partitionKey: cookie.partitionKey,
       },
     ).then((result) => {
       if (result.ok) {
@@ -278,6 +335,55 @@ export function CookieView({ t }: CookieViewProps) {
 
   const host = fallbackHost(cookieUrl);
   const canManage = cookieUrl !== null;
+
+  const handleExport = (format: 'json' | 'netscape') => {
+    setExportOpen(false);
+    if (filtered.length === 0) return;
+    const text =
+      format === 'json'
+        ? serializeCookiesAsJson(filtered)
+        : serializeCookiesAsNetscape(filtered);
+    const mime =
+      format === 'json' ? 'application/json' : 'text/plain';
+    triggerBlobDownload(
+      new Blob([text], { type: `${mime};charset=utf-8` }),
+      deriveCookieExportFilename(host, new Date(), format),
+    );
+  };
+
+  const requestBulkDelete = (filteredOnly: boolean) => {
+    const target = filteredOnly ? [...filtered] : [...cookies];
+    if (target.length === 0) return;
+    dispatchBulkDelete({
+      type: 'request',
+      item: { cookies: target, filtered: filteredOnly },
+    });
+  };
+
+  const confirmBulkDelete = () => {
+    const request = bulkDeleteState.pending;
+    dispatchBulkDelete({ type: 'confirm' });
+    if (!request) return;
+    void removeCookies(request.cookies, cookieUrl ?? '').then((result) => {
+      if (result.failed === 0) {
+        showFeedback(t('cookie.bulkDeleted', { count: result.removed }));
+      } else if (result.removed === 0) {
+        showFeedback(
+          t('cookie.bulkDeleteFailed', { failed: result.failed }),
+          false,
+        );
+      } else {
+        showFeedback(
+          t('cookie.bulkDeletePartial', {
+            success: result.removed,
+            failed: result.failed,
+          }),
+          false,
+        );
+      }
+      setReloadKey((value) => value + 1);
+    });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -344,15 +450,83 @@ export function CookieView({ t }: CookieViewProps) {
           <Copy className="h-2.5 w-2.5" />
           <span>{t('cookie.copyCurl')}</span>
         </button>
+
+        <div ref={exportMenuRef} className="relative">
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            aria-haspopup="menu"
+            aria-expanded={exportOpen}
+            onClick={() => setExportOpen((value) => !value)}
+            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+          >
+            <Download className="h-2.5 w-2.5" />
+            <span>{t('cookie.export')}</span>
+            <ChevronDown className="h-2.5 w-2.5" />
+          </button>
+          {exportOpen && (
+            <div className="absolute left-0 top-full z-20 mt-1 w-40 overflow-hidden rounded-md border border-slate-200 bg-white py-0.5 shadow-lg dark:border-[#5f6368] dark:bg-[#292a2d]">
+              <button
+                type="button"
+                onClick={() => handleExport('json')}
+                className="block w-full px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+              >
+                {t('cookie.exportJson')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExport('netscape')}
+                className="block w-full px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+              >
+                {t('cookie.exportNetscape')}
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           disabled={!canManage}
-          onClick={() => setForm({ cookie: null })}
-          className="ml-auto inline-flex items-center gap-1 rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
+          onClick={() => setImportOpen(true)}
+          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
         >
-          <Plus className="h-3 w-3" />
-          <span>{t('cookie.newCookie')}</span>
+          <Upload className="h-2.5 w-2.5" />
+          <span>{t('cookie.import')}</span>
         </button>
+
+        <div className="ml-auto flex items-center gap-1">
+          {query.trim() !== '' && (
+            <button
+              type="button"
+              disabled={filtered.length === 0}
+              onClick={() => requestBulkDelete(true)}
+              className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/40 dark:bg-[#202124] dark:text-rose-300 dark:hover:bg-rose-500/15"
+            >
+              <Trash2 className="h-2.5 w-2.5" />
+              <span>
+                {t('cookie.bulkDeleteFiltered', { count: filtered.length })}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={cookies.length === 0}
+            onClick={() => requestBulkDelete(false)}
+            className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/40 dark:bg-[#202124] dark:text-rose-300 dark:hover:bg-rose-500/15"
+          >
+            <Trash2 className="h-2.5 w-2.5" />
+            <span>{t('cookie.bulkDeleteAll')}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!canManage}
+            onClick={() => setForm({ cookie: null })}
+            className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
+          >
+            <Plus className="h-3 w-3" />
+            <span>{t('cookie.newCookie')}</span>
+          </button>
+        </div>
       </div>
 
       {feedback && (
@@ -418,6 +592,25 @@ export function CookieView({ t }: CookieViewProps) {
                       </span>
                       {cookie.httpOnly && <Badge>{t('cookie.httpOnly')}</Badge>}
                       {cookie.secure && <Badge>{t('cookie.secure')}</Badge>}
+                      {cookie.partitionKey && (
+                        <span className="inline-flex max-w-[160px] items-center gap-0.5">
+                          <Badge>{t('cookie.partitionBadge')}</Badge>
+                          <span
+                            className="min-w-0 max-w-[90px] truncate font-mono text-[10px] text-slate-500 dark:text-[#9aa0a6]"
+                            title={cookie.partitionKey.topLevelSite}
+                          >
+                            {partitionHostLabel(cookie.partitionKey) ||
+                              t('cookie.partitionSiteUnknown')}
+                          </span>
+                          <HelpTip
+                            hint={t('cookie.partitionTooltip', {
+                              site:
+                                cookie.partitionKey.topLevelSite ||
+                                t('cookie.partitionSiteUnknown'),
+                            })}
+                          />
+                        </span>
+                      )}
                       <Badge>
                         {t('cookie.sameSiteBadge', {
                           value: sameSiteLabel(cookie.sameSite, t),
@@ -544,6 +737,36 @@ export function CookieView({ t }: CookieViewProps) {
         onCancel={() => dispatchDelete({ type: 'cancel' })}
         onConfirm={confirmDelete}
       />
+
+      <ConfirmDialog
+        open={bulkDeleteState.pending !== null}
+        title={t('cookie.bulkDeleteTitle')}
+        description={
+          bulkDeleteState.pending?.filtered
+            ? t('cookie.bulkDeleteFilteredDesc', {
+                count: bulkDeleteState.pending.cookies.length,
+              })
+            : t('cookie.bulkDeleteAllDesc', {
+                count: bulkDeleteState.pending?.cookies.length ?? 0,
+              })
+        }
+        confirmLabel={t('cookie.bulkDeleteConfirm')}
+        cancelLabel={t('cookie.deleteCancel')}
+        onCancel={() => dispatchBulkDelete({ type: 'cancel' })}
+        onConfirm={confirmBulkDelete}
+      />
+
+      {importOpen && (
+        <CookieImportDialog
+          t={t}
+          host={host}
+          onImported={() => setReloadKey((value) => value + 1)}
+          onClose={() => {
+            setImportOpen(false);
+            setReloadKey((value) => value + 1);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -606,6 +829,7 @@ interface CookieDraft {
   httpOnly: boolean;
   secure: boolean;
   sameSite: CookieSameSite;
+  partitionSite: string;
 }
 
 function createDraft(
@@ -621,6 +845,7 @@ function createDraft(
     httpOnly: cookie?.httpOnly ?? false,
     secure: cookie?.secure ?? false,
     sameSite: cookie?.sameSite ?? 'unspecified',
+    partitionSite: cookie?.partitionKey?.topLevelSite ?? '',
   };
 }
 
@@ -715,6 +940,17 @@ function CookieFormDialog({
       expirationDate = parsed;
     }
 
+    const partitionInput = draft.partitionSite.trim();
+    let partitionKey: DisplayCookiePartitionKey | null = null;
+    if (partitionInput) {
+      const topLevelSite = normalizePartitionTopLevelSite(partitionInput);
+      if (!topLevelSite) {
+        setFormError(t('cookie.errorPartitionInvalid'));
+        return;
+      }
+      partitionKey = { topLevelSite };
+    }
+
     setSaving(true);
     setFormError(null);
     const result = await saveCookie(
@@ -726,8 +962,9 @@ function CookieFormDialog({
         path,
         expirationDate,
         httpOnly: draft.httpOnly,
-        secure: draft.secure,
+        secure: partitionKey ? true : draft.secure,
         sameSite: draft.sameSite,
+        partitionKey,
       },
       url,
     );
@@ -744,6 +981,9 @@ function CookieFormDialog({
     'w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8]';
   const labelClass =
     'mb-1 block text-[11px] font-medium text-slate-600 dark:text-[#9aa0a6]';
+  const partitionInput = draft.partitionSite.trim();
+  const partitionInvalid =
+    partitionInput !== '' && !normalizePartitionTopLevelSite(partitionInput);
 
   return (
     <div
@@ -903,6 +1143,45 @@ function CookieFormDialog({
               <option value="strict">{t('cookie.sameSiteStrict')}</option>
               <option value="no_restriction">{t('cookie.sameSiteNone')}</option>
             </select>
+          </div>
+
+          <div>
+            <FieldLabel
+              htmlFor="cookie-field-partition"
+              label={t(COOKIE_FIELD_HINTS.partitionSite.labelKey)}
+              hint={t(COOKIE_FIELD_HINTS.partitionSite.hintKey)}
+            />
+            <input
+              id="cookie-field-partition"
+              type="text"
+              value={draft.partitionSite}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDraft((prev) => ({
+                  ...prev,
+                  partitionSite: value,
+                  secure: value.trim() ? true : prev.secure,
+                }));
+              }}
+              placeholder={t('cookie.fieldPartitionSitePlaceholder')}
+              className={`${inputClass} font-mono ${
+                partitionInvalid ? 'border-rose-400 dark:border-rose-500' : ''
+              }`}
+            />
+            {partitionInvalid ? (
+              <p className="mt-1 text-[10px] leading-relaxed text-rose-600 dark:text-rose-300">
+                {t('cookie.errorPartitionInvalid')}
+              </p>
+            ) : (
+              partitionInput !== '' && (
+                <div className="mt-1 space-y-0.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+                  <p>{t('cookie.partitionSecureNotice')}</p>
+                  {draft.sameSite !== 'no_restriction' && (
+                    <p>{t('cookie.partitionSameSiteNotice')}</p>
+                  )}
+                </div>
+              )
+            )}
           </div>
 
           {formError && (
