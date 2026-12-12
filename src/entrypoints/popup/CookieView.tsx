@@ -10,12 +10,14 @@ import {
   useState,
 } from 'react';
 import {
+  Ban,
   Check,
   ChevronDown,
   Copy,
   Download,
   Eye,
   EyeOff,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
@@ -55,6 +57,22 @@ import {
   formatExpiry,
   truncateCookieValue,
 } from '@/core/cookies/format';
+import {
+  addCookieFilter,
+  addCookieProtection,
+  getCookieFilters,
+  getCookieProtections,
+  removeCookieProtection,
+} from '@/core/cookies/guardStorage';
+import {
+  buildFilterFromCookie,
+  buildProtectionFromCookie,
+  isSameCookieKey,
+  matchesCookieFilter,
+  type CookieFilter,
+  type CookieProtection,
+  type CookieQuickFilterMode,
+} from '@/core/cookies/protection';
 import {
   deriveCookieExportFilename,
   normalizePartitionTopLevelSite,
@@ -206,9 +224,13 @@ export function CookieView({ t }: CookieViewProps) {
   const [exportOpen, setExportOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [protections, setProtections] = useState<CookieProtection[]>([]);
+  const [filters, setFilters] = useState<CookieFilter[]>([]);
+  const [banMenuKey, setBanMenuKey] = useState<string | null>(null);
   const copyMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const deleteMenuRef = useRef<HTMLDivElement | null>(null);
+  const banMenuRef = useRef<HTMLDivElement | null>(null);
   const feedbackTimer = useRef<number | null>(null);
 
   const showFeedback = useCallback((message: string, ok = true) => {
@@ -245,6 +267,35 @@ export function CookieView({ t }: CookieViewProps) {
     document.addEventListener('mousedown', onMouseDown);
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [copyOpen, exportOpen, deleteOpen]);
+
+  // Protection snapshots and block filters live in chrome.storage.local; the
+  // Popup only reads them to render badges and toggle actions.
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([getCookieProtections(), getCookieFilters()])
+      .then(([nextProtections, nextFilters]) => {
+        if (cancelled) return;
+        setProtections(nextProtections);
+        setFilters(nextFilters);
+      })
+      .catch(() => {
+        // Storage unavailable; badges simply stay hidden.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (banMenuKey === null) return;
+    const onMouseDown = (event: MouseEvent) => {
+      if (!banMenuRef.current?.contains(event.target as Node)) {
+        setBanMenuKey(null);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [banMenuKey]);
 
   // Enumerate the active tab and the frame origins reported by its content scripts.
   useEffect(() => {
@@ -467,6 +518,36 @@ export function CookieView({ t }: CookieViewProps) {
       }
       setReloadKey((value) => value + 1);
     });
+  };
+
+  const toggleProtection = (cookie: DisplayCookie) => {
+    const existing = protections.find((entry) =>
+      isSameCookieKey(cookie, entry),
+    );
+    const action = existing
+      ? removeCookieProtection(existing.id).then(() =>
+          showFeedback(t('cookie.protectionDisabled')),
+        )
+      : addCookieProtection(buildProtectionFromCookie(cookie)).then(() =>
+          showFeedback(t('cookie.protectionEnabled')),
+        );
+
+    void action
+      .then(() => setReloadKey((value) => value + 1))
+      .catch(() => showFeedback(t('cookie.guardActionFailed'), false));
+  };
+
+  const createQuickFilter = (
+    cookie: DisplayCookie,
+    mode: CookieQuickFilterMode,
+  ) => {
+    setBanMenuKey(null);
+    void addCookieFilter(buildFilterFromCookie(cookie, mode))
+      .then(() => {
+        showFeedback(t('cookie.filterCreated'));
+        setReloadKey((value) => value + 1);
+      })
+      .catch(() => showFeedback(t('cookie.guardActionFailed'), false));
   };
 
   return (
@@ -707,6 +788,17 @@ export function CookieView({ t }: CookieViewProps) {
               const isHidden = hidden.has(key);
               const isExpanded = expanded.has(key);
               const isLong = cookie.value.length > 60;
+              // Explicit protection wins in the background, so a protected
+              // cookie is not reported as blocked even when a filter matches.
+              const isProtected = protections.some((entry) =>
+                isSameCookieKey(cookie, entry),
+              );
+              const isBlocked =
+                !isProtected &&
+                filters.some(
+                  (entry) =>
+                    entry.enabled && matchesCookieFilter(cookie, entry),
+                );
 
               return (
                 <li
@@ -747,8 +839,79 @@ export function CookieView({ t }: CookieViewProps) {
                           value: sameSiteLabel(cookie.sameSite, t),
                         })}
                       </Badge>
+                      {isProtected && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-indigo-100 px-1 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                          <Lock className="h-2.5 w-2.5" fill="currentColor" />
+                          {t('cookie.protectedBadge')}
+                        </span>
+                      )}
+                      {isBlocked && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                          <Ban className="h-2.5 w-2.5" />
+                          {t('cookie.blockedBadge')}
+                        </span>
+                      )}
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
+                      <IconButton
+                        label={
+                          isProtected
+                            ? t('cookie.unprotectTitle')
+                            : t('cookie.protectTitle')
+                        }
+                        active={isProtected}
+                        onClick={() => toggleProtection(cookie)}
+                      >
+                        <Lock
+                          className="h-3.5 w-3.5"
+                          fill={isProtected ? 'currentColor' : 'none'}
+                        />
+                      </IconButton>
+                      <div
+                        ref={banMenuKey === key ? banMenuRef : undefined}
+                        className="relative"
+                      >
+                        <IconButton
+                          label={t('cookie.blockMenuTitle')}
+                          active={isBlocked}
+                          onClick={() =>
+                            setBanMenuKey(banMenuKey === key ? null : key)
+                          }
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                        </IconButton>
+                        {banMenuKey === key && (
+                          <div className="absolute right-0 top-full z-20 mt-1 w-max min-w-full max-w-[220px] overflow-hidden rounded-md border border-slate-200 bg-white py-0.5 shadow-lg dark:border-[#5f6368] dark:bg-[#292a2d]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                createQuickFilter(cookie, 'domain')
+                              }
+                              className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                            >
+                              {t('cookie.blockByDomain')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                createQuickFilter(cookie, 'domain-name')
+                              }
+                              className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                            >
+                              {t('cookie.blockByDomainName')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                createQuickFilter(cookie, 'domain-value')
+                              }
+                              className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                            >
+                              {t('cookie.blockByDomainValue')}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <IconButton
                         label={t('cookie.copyValue')}
                         onClick={() => void handleCopy(cookie.value)}
@@ -927,11 +1090,13 @@ function IconButton({
   label,
   onClick,
   danger = false,
+  active = false,
   children,
 }: {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  active?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -939,11 +1104,14 @@ function IconButton({
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-pressed={active || undefined}
       title={label}
       className={`rounded p-1 ${
-        danger
-          ? 'text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:text-[#9aa0a6] dark:hover:bg-rose-500/20 dark:hover:text-rose-300'
-          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]'
+        active
+          ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+          : danger
+            ? 'text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:text-[#9aa0a6] dark:hover:bg-rose-500/20 dark:hover:text-rose-300'
+            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]'
       }`}
     >
       {children}

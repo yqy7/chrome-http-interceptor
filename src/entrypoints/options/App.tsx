@@ -21,6 +21,7 @@ import { useInterceptLogs } from '@/hooks/useInterceptLogs';
 import { useI18n } from '@/i18n/useI18n';
 import { createEmptyRule, type InterceptRule } from '@/types/rule';
 import { InterceptLogsView } from './components/InterceptLogsView';
+import { CookieGuardView } from './components/CookieGuardView';
 import { RuleEditor } from './components/RuleEditor';
 import { RuleSidebar } from './components/RuleSidebar';
 import { UnsavedChangesModal } from './components/UnsavedChangesModal';
@@ -33,6 +34,14 @@ import {
   optionsDeleteConfirmReducer,
 } from './deleteConfirm';
 import { resolveGuardedTransition } from './draftState';
+
+type OptionsView = 'rules' | 'logs' | 'cookies';
+
+function resolveHashView(hash: string): OptionsView {
+  if (hash === '#logs') return 'logs';
+  if (hash === '#cookies') return 'cookies';
+  return 'rules';
+}
 
 function clearNewRuleUrlMarkers(): void {
   if (typeof window === 'undefined') return;
@@ -82,10 +91,8 @@ export default function App() {
     'app.workbenchTitle',
   );
 
-  const [activeView, setActiveView] = useState<'rules' | 'logs'>(() =>
-    typeof window !== 'undefined' && window.location.hash === '#logs'
-      ? 'logs'
-      : 'rules',
+  const [activeView, setActiveView] = useState<OptionsView>(() =>
+    typeof window !== 'undefined' ? resolveHashView(window.location.hash) : 'rules',
   );
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [draftNewRule, setDraftNewRule] = useState<InterceptRule | null>(null);
@@ -143,7 +150,11 @@ export default function App() {
         setDraftInitialTab(payload.initialTab);
         setDraftNewRule(payload.rule);
         setActiveView('rules');
-        if (typeof window !== 'undefined' && window.location.hash === '#logs') {
+        if (
+          typeof window !== 'undefined' &&
+          (window.location.hash === '#logs' ||
+            window.location.hash === '#cookies')
+        ) {
           window.location.hash = '';
         }
       };
@@ -160,14 +171,19 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash === '#logs') {
+      const hash = window.location.hash;
+      if (hash === '#logs') {
         setDraftNewRule(null);
         setActiveView('logs');
-      } else if (window.location.hash === '#new') {
+      } else if (hash === '#cookies') {
+        setActiveView('cookies');
+      } else if (hash === '#new') {
         const defaultName = t('options.defaultRuleName', {
           index: config.rules.length + 1,
         });
         setDraftNewRule(createEmptyRule({ name: defaultName }));
+        setActiveView('rules');
+      } else {
         setActiveView('rules');
       }
     };
@@ -240,18 +256,26 @@ export default function App() {
     [config.rules, selectedRuleId],
   );
 
-  const applyViewChange = (view: 'rules' | 'logs') => {
+  const applyViewChange = (view: OptionsView) => {
     if (view === 'logs') {
       setDraftNewRule(null);
     }
     setActiveView(view);
     if (typeof window !== 'undefined') {
-      window.location.hash = view === 'logs' ? '#logs' : '';
+      window.location.hash =
+        view === 'logs' ? '#logs' : view === 'cookies' ? '#cookies' : '';
     }
   };
 
-  const handleChangeView = (view: 'rules' | 'logs') => {
+  const handleChangeView = (view: OptionsView) => {
     if (view === activeView) return;
+    // The cookie guard saves immediately and does not own a draft, so opening
+    // it never raises the unsaved-rule prompt. The rule editor stays mounted
+    // (hidden) to preserve any in-progress edits.
+    if (view === 'cookies') {
+      applyViewChange(view);
+      return;
+    }
     runWithDirtyGuard(() => applyViewChange(view));
   };
 
@@ -396,39 +420,45 @@ export default function App() {
           onJumpToRule={handleJumpToRule}
           t={t}
         />
-      ) : activeEditorRule ? (
-        <RuleEditor
-          rule={activeEditorRule}
-          isNewDraft={draftNewRule !== null}
-          initialTab={draftNewRule ? draftInitialTab : 'request'}
-          resolvedTheme={resolvedTheme}
-          onSave={handleSaveRule}
-          onDiscard={handleDiscardDraft}
-          onDirtyChange={setIsEditorDirty}
-          onGuardAction={runWithDirtyGuard}
-          t={t}
-        />
       ) : (
-        <main className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
-            <Shield className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-[#e8eaed]">
-            {t('options.noRuleTitle')}
-          </h2>
-          <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-[#9aa0a6]">
-            {t('options.noRuleDesc')}
-          </p>
-          <button
-            type="button"
-            onClick={() => runWithDirtyGuard(startNewDraft)}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{t('options.createFirstRule')}</span>
-          </button>
-        </main>
+        <div className={activeView === 'cookies' ? 'hidden' : 'contents'}>
+          {activeEditorRule ? (
+            <RuleEditor
+              rule={activeEditorRule}
+              isNewDraft={draftNewRule !== null}
+              initialTab={draftNewRule ? draftInitialTab : 'request'}
+              resolvedTheme={resolvedTheme}
+              onSave={handleSaveRule}
+              onDiscard={handleDiscardDraft}
+              onDirtyChange={setIsEditorDirty}
+              onGuardAction={runWithDirtyGuard}
+              t={t}
+            />
+          ) : (
+            <main className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
+                <Shield className="h-7 w-7" />
+              </div>
+              <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-[#e8eaed]">
+                {t('options.noRuleTitle')}
+              </h2>
+              <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-[#9aa0a6]">
+                {t('options.noRuleDesc')}
+              </p>
+              <button
+                type="button"
+                onClick={() => runWithDirtyGuard(startNewDraft)}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('options.createFirstRule')}</span>
+              </button>
+            </main>
+          )}
+        </div>
       )}
+
+      {activeView === 'cookies' && <CookieGuardView t={t} />}
 
       <UnsavedChangesModal
         open={pendingAction !== null}

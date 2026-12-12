@@ -8,6 +8,7 @@ import {
   GripVertical,
   Plus,
   Search,
+  ShieldCheck,
   Sliders,
   Trash2,
   Upload,
@@ -36,14 +37,14 @@ interface RuleSidebarProps {
   selectedRuleId: string | null;
   draftNewRule: InterceptRule | null;
   isEditorDirty: boolean;
-  activeView: 'rules' | 'logs';
+  activeView: 'rules' | 'logs' | 'cookies';
   warnErrorCount: number;
   locale: AppLocale;
   theme: ThemePreference;
   resolvedTheme: ResolvedTheme;
   onChangeLocale: (next: AppLocale) => void;
   onChangeTheme: (next: ThemePreference) => void;
-  onChangeView: (view: 'rules' | 'logs') => void;
+  onChangeView: (view: 'rules' | 'logs' | 'cookies') => void;
   t: TranslateFn;
   onSelectRule: (id: string) => void;
   onCreateRule: () => void;
@@ -180,35 +181,47 @@ export function RuleSidebar({
         </div>
 
         {/* View Switcher */}
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-1 dark:bg-[#202124]">
+        <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#202124]">
           <button
             type="button"
             onClick={() => onChangeView('rules')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-1 py-1.5 text-[10px] font-medium transition-colors ${
               activeView === 'rules'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
                 : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
             }`}
           >
-            <Sliders className="h-3.5 w-3.5" />
+            <Sliders className="h-3.5 w-3.5 shrink-0" />
             <span>{t('nav.rules')}</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeView('logs')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-1 py-1.5 text-[10px] font-medium transition-colors ${
               activeView === 'logs'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
                 : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
             }`}
           >
-            <FileText className="h-3.5 w-3.5" />
+            <FileText className="h-3.5 w-3.5 shrink-0" />
             <span>{t('nav.logs')}</span>
             {warnErrorCount > 0 && (
               <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
                 {warnErrorCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeView('cookies')}
+            className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-1 py-1.5 text-[10px] font-medium transition-colors ${
+              activeView === 'cookies'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('nav.cookies')}</span>
           </button>
         </div>
       </div>
