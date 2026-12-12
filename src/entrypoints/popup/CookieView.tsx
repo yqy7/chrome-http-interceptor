@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { HelpTip } from '@/components/HelpTip';
 import {
   createPendingConfirmState,
   pendingConfirmReducer,
@@ -50,6 +51,7 @@ import {
   truncateCookieValue,
 } from '@/core/cookies/format';
 import type { I18nKey } from '@/i18n';
+import { COOKIE_FIELD_HINTS } from './cookieFieldHints';
 
 type Translate = (
   key: I18nKey,
@@ -370,7 +372,7 @@ export function CookieView({ t }: CookieViewProps) {
         </div>
       )}
 
-      <main className="min-h-0 flex-1 overflow-y-auto p-2.5">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-2.5 [scrollbar-gutter:stable]">
         {loading ? (
           <CenteredHint>{t('cookie.loading')}</CenteredHint>
         ) : urlFailure === 'unsupported' ? (
@@ -622,6 +624,28 @@ function createDraft(
   };
 }
 
+function FieldLabel({
+  htmlFor,
+  label,
+  hint,
+}: {
+  htmlFor: string;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <div className="mb-1 flex items-center gap-1">
+      <label
+        htmlFor={htmlFor}
+        className="text-[11px] font-medium text-slate-600 dark:text-[#9aa0a6]"
+      >
+        {label}
+      </label>
+      <HelpTip hint={hint} />
+    </div>
+  );
+}
+
 function CookieFormDialog({
   initial,
   fallbackDomain,
@@ -749,7 +773,7 @@ function CookieFormDialog({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3 [scrollbar-gutter:stable]">
           <label className="block">
             <span className={labelClass}>{t('cookie.fieldName')}</span>
             <input
@@ -773,31 +797,46 @@ function CookieFormDialog({
             />
           </label>
 
-          <label className="block">
-            <span className={labelClass}>{t('cookie.fieldDomain')}</span>
+          <div>
+            <FieldLabel
+              htmlFor="cookie-field-domain"
+              label={t(COOKIE_FIELD_HINTS.domain.labelKey)}
+              hint={t(COOKIE_FIELD_HINTS.domain.hintKey)}
+            />
             <input
+              id="cookie-field-domain"
               type="text"
               value={draft.domain}
               onChange={(event) => update('domain', event.target.value)}
               placeholder={t('cookie.fieldDomainPlaceholder')}
               className={`${inputClass} font-mono`}
             />
-          </label>
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className={labelClass}>{t('cookie.fieldPath')}</span>
+            <div className="min-w-0">
+              <FieldLabel
+                htmlFor="cookie-field-path"
+                label={t(COOKIE_FIELD_HINTS.path.labelKey)}
+                hint={t(COOKIE_FIELD_HINTS.path.hintKey)}
+              />
               <input
+                id="cookie-field-path"
                 type="text"
                 value={draft.path}
                 onChange={(event) => update('path', event.target.value)}
                 placeholder={t('cookie.fieldPathPlaceholder')}
                 className={`${inputClass} font-mono`}
               />
-            </label>
-            <label className="block">
-              <span className={labelClass}>{t('cookie.fieldExpires')}</span>
+            </div>
+            <div className="min-w-0">
+              <FieldLabel
+                htmlFor="cookie-field-expires"
+                label={t(COOKIE_FIELD_HINTS.expires.labelKey)}
+                hint={t(COOKIE_FIELD_HINTS.expires.hintKey)}
+              />
               <input
+                id="cookie-field-expires"
                 type="text"
                 inputMode="numeric"
                 value={draft.expires}
@@ -805,33 +844,52 @@ function CookieFormDialog({
                 placeholder={t('cookie.fieldExpiresPlaceholder')}
                 className={`${inputClass} font-mono`}
               />
-            </label>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4 pt-0.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700 dark:text-[#e8eaed]">
-              <input
-                type="checkbox"
-                checked={draft.httpOnly}
-                onChange={(event) => update('httpOnly', event.target.checked)}
-                className="rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-[#5f6368] dark:bg-[#202124]"
-              />
-              <span>{t('cookie.fieldHttpOnly')}</span>
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700 dark:text-[#e8eaed]">
-              <input
-                type="checkbox"
-                checked={draft.secure}
-                onChange={(event) => update('secure', event.target.checked)}
-                className="rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-[#5f6368] dark:bg-[#202124]"
-              />
-              <span>{t('cookie.fieldSecure')}</span>
-            </label>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+            <span className="inline-flex items-center gap-1">
+              <label
+                htmlFor="cookie-field-httponly"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700 dark:text-[#e8eaed]"
+              >
+                <input
+                  id="cookie-field-httponly"
+                  type="checkbox"
+                  checked={draft.httpOnly}
+                  onChange={(event) => update('httpOnly', event.target.checked)}
+                  className="rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-[#5f6368] dark:bg-[#202124]"
+                />
+                <span>{t(COOKIE_FIELD_HINTS.httpOnly.labelKey)}</span>
+              </label>
+              <HelpTip hint={t(COOKIE_FIELD_HINTS.httpOnly.hintKey)} />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <label
+                htmlFor="cookie-field-secure"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700 dark:text-[#e8eaed]"
+              >
+                <input
+                  id="cookie-field-secure"
+                  type="checkbox"
+                  checked={draft.secure}
+                  onChange={(event) => update('secure', event.target.checked)}
+                  className="rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-[#5f6368] dark:bg-[#202124]"
+                />
+                <span>{t(COOKIE_FIELD_HINTS.secure.labelKey)}</span>
+              </label>
+              <HelpTip hint={t(COOKIE_FIELD_HINTS.secure.hintKey)} />
+            </span>
           </div>
 
-          <label className="block">
-            <span className={labelClass}>{t('cookie.fieldSameSite')}</span>
+          <div>
+            <FieldLabel
+              htmlFor="cookie-field-samesite"
+              label={t(COOKIE_FIELD_HINTS.sameSite.labelKey)}
+              hint={t(COOKIE_FIELD_HINTS.sameSite.hintKey)}
+            />
             <select
+              id="cookie-field-samesite"
               value={draft.sameSite}
               onChange={(event) =>
                 update('sameSite', event.target.value as CookieSameSite)
@@ -845,7 +903,7 @@ function CookieFormDialog({
               <option value="strict">{t('cookie.sameSiteStrict')}</option>
               <option value="no_restriction">{t('cookie.sameSiteNone')}</option>
             </select>
-          </label>
+          </div>
 
           {formError && (
             <p className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] leading-relaxed text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">

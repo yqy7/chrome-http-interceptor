@@ -103,11 +103,21 @@ export const en = {
   'cookie.fieldDomainPlaceholder': 'example.com or .example.com',
   'cookie.fieldPath': 'Path',
   'cookie.fieldPathPlaceholder': '/',
-  'cookie.fieldExpires': 'Expires (Unix seconds, empty = session)',
+  'cookie.fieldExpires': 'Expires',
   'cookie.fieldExpiresPlaceholder': 'e.g. 1767225600',
   'cookie.fieldHttpOnly': 'HttpOnly',
   'cookie.fieldSecure': 'Secure',
   'cookie.fieldSameSite': 'SameSite',
+  'cookie.hintDomain':
+    'Domain the cookie applies to, e.g. example.com or .example.com.',
+  'cookie.hintPath': 'Path the cookie applies to. It must start with "/".',
+  'cookie.hintExpires':
+    'Unix timestamp in seconds. Leave empty for a session cookie.',
+  'cookie.hintHttpOnly':
+    'Sent only with HTTP requests and hidden from JavaScript, reducing XSS risk.',
+  'cookie.hintSecure': 'Only sent over HTTPS connections.',
+  'cookie.hintSameSite':
+    'Controls whether the cookie is sent on cross-site requests. Choosing None also requires Secure.',
   'cookie.save': 'Save',
   'cookie.saving': 'Saving...',
   'cookie.cancel': 'Cancel',

@@ -171,7 +171,7 @@ export default function App() {
       <main
         ref={listRef}
         {...dragSort.containerProps}
-        className="flex-1 overflow-y-auto p-2.5"
+        className="flex-1 overflow-x-hidden overflow-y-auto p-2.5 [scrollbar-gutter:stable]"
       >
         {loading ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-400 dark:text-[#9aa0a6]">
