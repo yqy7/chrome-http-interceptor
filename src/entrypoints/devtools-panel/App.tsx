@@ -12,6 +12,15 @@ import {
   X,
   CheckCircle2,
   Globe,
+  Copy,
+  Download,
+  Image as ImageIcon,
+  Terminal,
+  Archive,
+  Eye,
+  Code2,
+  Check,
+  ListFilter,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CodeEditor } from '@/components/CodeEditor';
@@ -34,8 +43,21 @@ import {
   buildRuleDraftFromNetworkEntry,
   setPendingRuleDraft,
 } from '@/core/devtools/prefill';
+import {
+  buildCurlCommand,
+  buildImageDataUrl,
+  classifyAssetCategory,
+  createZipBlob,
+  decodeCapturedContentToBytes,
+  deriveFilenameFromEntry,
+  isPreviewableImage,
+  isSvgAsset,
+  triggerBlobDownload,
+} from '@/core/devtools/export';
 
+type MainView = 'requests' | 'assets';
 type ResourceFilter = 'all' | 'xhr' | 'doc' | 'js' | 'css' | 'img' | 'other';
+type AssetFilter = 'all' | 'image' | 'json' | 'script' | 'stylesheet' | 'font' | 'other';
 type DetailTab = 'headers' | 'payload' | 'response';
 
 function matchesResourceFilter(
@@ -113,13 +135,21 @@ export function App() {
   const { t } = useI18n(config.locale, setLocale, 'devtools.panelTitle');
   const resolvedTheme = useAppTheme(config.theme, { useDevToolsApi: true });
 
+  const [mainView, setMainView] = useState<MainView>('requests');
   const [requests, setRequests] = useState<CapturedNetworkRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(true);
   const [preserveLog, setPreserveLog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [resourceFilter, setResourceFilter] = useState<ResourceFilter>('all');
+  const [assetFilter, setAssetFilter] = useState<AssetFilter>('all');
+  const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(() => new Set());
   const [detailTab, setDetailTab] = useState<DetailTab>('headers');
+  const [svgViewMode, setSvgViewMode] = useState<'preview' | 'source'>('preview');
+  const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<Record<string, string>>({});
+  const [exportingZip, setExportingZip] = useState(false);
+  const [zipNotice, setZipNotice] = useState<string | null>(null);
 
   const isRecordingRef = useRef(isRecording);
   isRecordingRef.current = isRecording;
@@ -237,7 +267,246 @@ export function App() {
     harEntriesRef.current.clear();
     setRequests([]);
     setSelectedId(null);
+    setSelectedAssetIds(new Set());
+    setZipNotice(null);
   }, []);
+
+  const showFeedback = useCallback((key: string, label: string) => {
+    setActionFeedback((prev) => ({ ...prev, [key]: label }));
+    setTimeout(() => {
+      setActionFeedback((prev) => {
+        if (prev[key] !== label) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }, 1500);
+  }, []);
+
+  const copyTextWithFeedback = useCallback(
+    async (key: string, text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showFeedback(key, t('devtools.copied'));
+      } catch {
+        // Fallback textarea copy inside DevTools panel
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showFeedback(key, t('devtools.copied'));
+      }
+    },
+    [showFeedback, t],
+  );
+
+  const ensureEntryContent = useCallback(
+    async (
+      req: CapturedNetworkRequest,
+    ): Promise<{ body?: string; encoding?: string }> => {
+      if (req.responseBodyLoaded) {
+        return { body: req.responseBody, encoding: req.responseBodyEncoding };
+      }
+      const entry = harEntriesRef.current.get(req.id);
+      if (!entry || typeof entry.getContent !== 'function') {
+        setRequests((prev) =>
+          prev.map((item) =>
+            item.id === req.id ? { ...item, responseBodyLoaded: true } : item,
+          ),
+        );
+        return { body: undefined, encoding: undefined };
+      }
+
+      return new Promise((resolve) => {
+        entry.getContent((content, encoding) => {
+          const normalizedBody =
+            encoding === 'base64' ? content : truncateCapturedBody(content ?? '');
+          const normalizedEncoding = encoding || undefined;
+          setRequests((prev) =>
+            prev.map((item) =>
+              item.id === req.id
+                ? {
+                    ...item,
+                    responseBodyLoaded: true,
+                    responseBodyEncoding: normalizedEncoding,
+                    responseBody: normalizedBody,
+                  }
+                : item,
+            ),
+          );
+          resolve({ body: normalizedBody, encoding: normalizedEncoding });
+        });
+      });
+    },
+    [],
+  );
+
+  const saveSingleRequest = useCallback(
+    async (req: CapturedNetworkRequest, feedbackKey = 'save-response') => {
+      const { body, encoding } = await ensureEntryContent(req);
+      if (!body) {
+        showFeedback(feedbackKey, t('devtools.noContentToSave'));
+        return;
+      }
+      const bytes = decodeCapturedContentToBytes(body, encoding);
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      const mime = req.mimeType?.split(';')[0]?.trim() || 'application/octet-stream';
+      const blob = new Blob([copy.buffer], { type: mime });
+      triggerBlobDownload(blob, deriveFilenameFromEntry(req));
+      showFeedback(feedbackKey, t('devtools.saved'));
+    },
+    [ensureEntryContent, showFeedback, t],
+  );
+
+  useEffect(() => {
+    setImageDims(null);
+    setSvgViewMode('preview');
+  }, [selectedId]);
+
+  const assetItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return requests
+      .map((req) => ({
+        req,
+        category: classifyAssetCategory(req),
+        filename: deriveFilenameFromEntry(req),
+      }))
+      .filter(({ req, filename }) => {
+        if (!q) return true;
+        return (
+          req.url.toLowerCase().includes(q) ||
+          filename.toLowerCase().includes(q) ||
+          (req.mimeType?.toLowerCase().includes(q) ?? false)
+        );
+      });
+  }, [requests, searchQuery]);
+
+  const assetCounts = useMemo(() => {
+    const counts: Record<AssetFilter, number> = {
+      all: assetItems.length,
+      image: 0,
+      json: 0,
+      script: 0,
+      stylesheet: 0,
+      font: 0,
+      other: 0,
+    };
+    for (const item of assetItems) {
+      if (item.category === 'image') counts.image += 1;
+      else if (item.category === 'json') counts.json += 1;
+      else if (item.category === 'script') counts.script += 1;
+      else if (item.category === 'stylesheet') counts.stylesheet += 1;
+      else if (item.category === 'font') counts.font += 1;
+      else counts.other += 1;
+    }
+    return counts;
+  }, [assetItems]);
+
+  const filteredAssets = useMemo(() => {
+    if (assetFilter === 'all') return assetItems;
+    if (assetFilter === 'other') {
+      return assetItems.filter(
+        (item) => item.category === 'other' || item.category === 'media',
+      );
+    }
+    return assetItems.filter((item) => item.category === assetFilter);
+  }, [assetItems, assetFilter]);
+
+  // Lazy-load image thumbnails when viewing Assets
+  useEffect(() => {
+    if (mainView !== 'assets') return;
+    const pendingImages = filteredAssets
+      .filter(({ req }) => isPreviewableImage(req) && !req.responseBodyLoaded)
+      .slice(0, 24);
+    if (pendingImages.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const { req } of pendingImages) {
+        if (cancelled) break;
+        await ensureEntryContent(req);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mainView, filteredAssets, ensureEntryContent]);
+
+  const toggleAssetSelection = useCallback((id: string) => {
+    setSelectedAssetIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const allFilteredSelected =
+    filteredAssets.length > 0 &&
+    filteredAssets.every((item) => selectedAssetIds.has(item.req.id));
+
+  const toggleSelectAllFiltered = useCallback(() => {
+    setSelectedAssetIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const item of filteredAssets) {
+          next.delete(item.req.id);
+        }
+      } else {
+        for (const item of filteredAssets) {
+          next.add(item.req.id);
+        }
+      }
+      return next;
+    });
+  }, [allFilteredSelected, filteredAssets]);
+
+  const exportSelectedAssetsAsZip = useCallback(async () => {
+    const selectedReqs = requests.filter((r) => selectedAssetIds.has(r.id));
+    if (selectedReqs.length === 0 || exportingZip) return;
+
+    setExportingZip(true);
+    setZipNotice(null);
+    try {
+      const files: Array<{ name: string; data: Uint8Array }> = [];
+      let skipped = 0;
+
+      for (const req of selectedReqs) {
+        const { body, encoding } = await ensureEntryContent(req);
+        if (!body) {
+          skipped += 1;
+          continue;
+        }
+        files.push({
+          name: deriveFilenameFromEntry(req),
+          data: decodeCapturedContentToBytes(body, encoding),
+        });
+      }
+
+      if (files.length === 0) {
+        setZipNotice(t('devtools.assetsSkippedNotice', { count: skipped }));
+        return;
+      }
+
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const zipBlob = createZipBlob(files);
+      triggerBlobDownload(zipBlob, `http-interceptor-assets-${stamp}.zip`);
+
+      if (skipped > 0) {
+        setZipNotice(t('devtools.assetsSkippedNotice', { count: skipped }));
+      }
+    } finally {
+      setExportingZip(false);
+    }
+  }, [requests, selectedAssetIds, exportingZip, ensureEntryContent, t]);
 
   const handleOpenWorkbench = useCallback(() => {
     chrome.runtime.openOptionsPage();
@@ -276,6 +545,33 @@ export function App() {
             <span className="text-xs font-semibold tracking-tight text-slate-900 dark:text-[#e8eaed]">
               HTTP Interceptor
             </span>
+          </div>
+
+          <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
+            <button
+              type="button"
+              onClick={() => setMainView('requests')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                mainView === 'requests'
+                  ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+              }`}
+            >
+              <ListFilter className="h-3 w-3" />
+              <span>{t('devtools.viewRequests')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainView('assets')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                mainView === 'assets'
+                  ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+              }`}
+            >
+              <ImageIcon className="h-3 w-3" />
+              <span>{t('devtools.viewAssets')}</span>
+            </button>
           </div>
 
           <button
@@ -327,22 +623,24 @@ export function App() {
             />
           </div>
 
-          <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
-            {filterOptions.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setResourceFilter(opt.key)}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                  resourceFilter === opt.key
-                    ? 'bg-indigo-600 text-white dark:bg-[#1a73e8] dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          {mainView === 'requests' && (
+            <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
+              {filterOptions.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setResourceFilter(opt.key)}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    resourceFilter === opt.key
+                      ? 'bg-indigo-600 text-white dark:bg-[#1a73e8] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Theme Switcher */}
           <ThemeSwitcher
@@ -367,8 +665,207 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Split Pane */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Main Content */}
+      {mainView === 'assets' ? (
+        <div className="flex min-h-0 flex-1 flex-col bg-white dark:bg-[#202124]">
+          {/* Assets Sub-Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { key: 'all', label: t('devtools.assetsAll', { count: assetCounts.all }) },
+                  { key: 'image', label: t('devtools.assetsImage', { count: assetCounts.image }) },
+                  { key: 'json', label: t('devtools.assetsJson', { count: assetCounts.json }) },
+                  { key: 'script', label: t('devtools.assetsScript', { count: assetCounts.script }) },
+                  { key: 'stylesheet', label: t('devtools.assetsStylesheet', { count: assetCounts.stylesheet }) },
+                  { key: 'font', label: t('devtools.assetsFont', { count: assetCounts.font }) },
+                  { key: 'other', label: t('devtools.assetsOther', { count: assetCounts.other }) },
+                ] as Array<{ key: AssetFilter; label: string }>
+              ).map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setAssetFilter(cat.key)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    assetFilter === cat.key
+                      ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={filteredAssets.length === 0}
+                onClick={toggleSelectAllFiltered}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+              >
+                {allFilteredSelected
+                  ? t('devtools.assetsClearSelection')
+                  : t('devtools.assetsSelectAll')}
+              </button>
+
+              <button
+                type="button"
+                disabled={selectedAssetIds.size === 0 || exportingZip}
+                onClick={() => void exportSelectedAssetsAsZip()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                <span>
+                  {exportingZip
+                    ? t('devtools.assetsExporting')
+                    : t('devtools.assetsExportZip', { count: selectedAssetIds.size })}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {zipNotice && (
+            <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+              {zipNotice}
+            </div>
+          )}
+
+          {/* Assets Grid */}
+          <div className="flex-1 overflow-y-auto p-4">
+            {filteredAssets.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center text-center text-xs text-slate-500 dark:text-[#9aa0a6]">
+                <ImageIcon className="mb-2 h-8 w-8 text-slate-300 dark:text-[#5f6368]" />
+                <p>{t('devtools.assetsEmpty')}</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {filteredAssets.map(({ req, category, filename }) => {
+                  const isChecked = selectedAssetIds.has(req.id);
+                  const dataUrl =
+                    category === 'image' ? buildImageDataUrl(req) : null;
+                  const { host } = formatUrlDisplay(req.url);
+                  const saveKey = `asset-save-${req.id}`;
+                  const copyKey = `asset-copy-${req.id}`;
+
+                  return (
+                    <div
+                      key={req.id}
+                      className={`flex flex-col overflow-hidden rounded-lg border bg-white transition-colors dark:bg-[#292a2d] ${
+                        isChecked
+                          ? 'border-indigo-500 ring-1 ring-indigo-500/30 dark:border-[#8ab4f8] dark:ring-[#8ab4f8]/30'
+                          : 'border-slate-200 hover:border-slate-300 dark:border-[#3c4043] dark:hover:border-[#5f6368]'
+                      }`}
+                    >
+                      {/* Thumbnail / Type Preview */}
+                      <div
+                        onClick={() => {
+                          setSelectedId(req.id);
+                          setDetailTab('response');
+                          setMainView('requests');
+                        }}
+                        className="relative flex h-28 cursor-pointer items-center justify-center overflow-hidden border-b border-slate-200 bg-slate-50 dark:border-[#3c4043] dark:bg-[#1a1b1e]"
+                        style={
+                          category === 'image'
+                            ? {
+                                backgroundImage:
+                                  resolvedTheme === 'dark'
+                                    ? 'linear-gradient(45deg, #25262a 25%, transparent 25%), linear-gradient(-45deg, #25262a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #25262a 75%), linear-gradient(-45deg, transparent 75%, #25262a 75%)'
+                                    : 'linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)',
+                                backgroundSize: '16px 16px',
+                                backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+                              }
+                            : undefined
+                        }
+                      >
+                        <label
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute left-2 top-2 z-10 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border border-slate-300 bg-white/90 shadow-2xs dark:border-[#5f6368] dark:bg-[#202124]/90"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleAssetSelection(req.id)}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                        </label>
+
+                        {dataUrl ? (
+                          <img
+                            src={dataUrl}
+                            alt={filename}
+                            className="max-h-full max-w-full object-contain p-2"
+                          />
+                        ) : (
+                          <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold uppercase text-slate-600 dark:border-[#3c4043] dark:bg-[#292a2d] dark:text-[#9aa0a6]">
+                            {category}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Card Body */}
+                      <div className="flex flex-1 flex-col justify-between p-2.5">
+                        <div>
+                          <p
+                            className="truncate font-mono text-xs font-medium text-slate-900 dark:text-[#e8eaed]"
+                            title={filename}
+                          >
+                            {filename}
+                          </p>
+                          <p
+                            className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-[#9aa0a6]"
+                            title={req.url}
+                          >
+                            {host} · {formatBytes(req.size)}
+                          </p>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(req.id);
+                              setDetailTab('response');
+                              setMainView('requests');
+                            }}
+                            className="flex-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                          >
+                            {t('devtools.assetsInspect')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void saveSingleRequest(req, saveKey)}
+                            title={t('devtools.assetsSaveFile')}
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#1a73e8]/20 dark:hover:text-[#8ab4f8]"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>
+                              {actionFeedback[saveKey] ?? t('devtools.assetsSaveFile')}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void copyTextWithFeedback(copyKey, req.url)}
+                            title={t('devtools.copyUrl')}
+                            className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+                          >
+                            {actionFeedback[copyKey] ? (
+                              <Check className="h-3 w-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left: Request List */}
         <aside className="flex w-[42%] min-w-[300px] max-w-[560px] flex-col border-r border-slate-200 bg-white dark:border-[#3c4043] dark:bg-[#202124]">
           <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 dark:border-[#3c4043] dark:text-[#9aa0a6]">
@@ -474,6 +971,52 @@ export function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyTextWithFeedback('copy-url', selectedRequest.url)
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                  >
+                    {actionFeedback['copy-url'] ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{actionFeedback['copy-url'] ?? t('devtools.copyUrl')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyTextWithFeedback(
+                        'copy-curl',
+                        buildCurlCommand(selectedRequest),
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                  >
+                    {actionFeedback['copy-curl'] ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Terminal className="h-3.5 w-3.5" />
+                    )}
+                    <span>{actionFeedback['copy-curl'] ?? t('devtools.copyCurl')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void saveSingleRequest(selectedRequest, 'save-response')
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      {actionFeedback['save-response'] ?? t('devtools.saveResponse')}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() =>
@@ -841,71 +1384,174 @@ export function App() {
                   </>
                 )}
 
-                {detailTab === 'response' && (
-                  <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
-                        {t('devtools.sectionResponseBody')}
-                      </h3>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            jumpToWorkbenchWithIntent(selectedRequest, {
-                              type: 'edit-response-body',
-                            })
-                          }
-                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
-                        >
-                          <Pencil className="h-2.5 w-2.5" />
-                          <span>{t('devtools.editBody')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            jumpToWorkbenchWithIntent(selectedRequest, { type: 'mock-response' })
-                          }
-                          className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700 hover:bg-indigo-100 dark:border-[#8ab4f8]/30 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8] dark:hover:bg-[#1a73e8]/25"
-                        >
-                          <FileCode2 className="h-2.5 w-2.5" />
-                          <span>{t('devtools.mockResponse')}</span>
-                        </button>
-                      </div>
-                    </div>
+                {detailTab === 'response' && (() => {
+                  const previewImage = isPreviewableImage(selectedRequest);
+                  const svgAsset = previewImage && isSvgAsset(selectedRequest);
+                  const imageDataUrl = previewImage
+                    ? buildImageDataUrl(selectedRequest)
+                    : null;
 
-                    {!selectedRequest.responseBodyLoaded ? (
-                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
-                        {t('devtools.loadingResponse')}
-                      </p>
-                    ) : selectedRequest.responseBodyEncoding === 'base64' ? (
-                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
-                        {t('devtools.binaryResponse', {
-                          mimeType: selectedRequest.mimeType || 'application/octet-stream',
-                        })}
-                      </p>
-                    ) : !selectedRequest.responseBody ? (
-                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
-                        {t('devtools.noResponseBody')}
-                      </p>
-                    ) : (
-                      <CodeEditor
-                        value={tryPrettyBody(selectedRequest.responseBody)}
-                        language={detectJsonOrTextLanguage(selectedRequest.responseBody, {
-                          mimeType: selectedRequest.mimeType,
-                        })}
-                        theme={resolvedTheme}
-                        readOnly
-                        minHeight="140px"
-                        maxHeight="520px"
-                      />
-                    )}
-                  </section>
-                )}
+                  return (
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.sectionResponseBody')}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {svgAsset && (
+                            <div className="flex items-center rounded border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
+                              <button
+                                type="button"
+                                onClick={() => setSvgViewMode('preview')}
+                                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                                  svgViewMode === 'preview'
+                                    ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                                    : 'text-slate-600 dark:text-[#9aa0a6]'
+                                }`}
+                              >
+                                <Eye className="h-2.5 w-2.5" />
+                                <span>{t('devtools.previewMode')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSvgViewMode('source')}
+                                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                                  svgViewMode === 'source'
+                                    ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                                    : 'text-slate-600 dark:text-[#9aa0a6]'
+                                }`}
+                              >
+                                <Code2 className="h-2.5 w-2.5" />
+                                <span>{t('devtools.sourceMode')}</span>
+                              </button>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void saveSingleRequest(
+                                selectedRequest,
+                                previewImage ? 'save-image' : 'save-resp-tab',
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                          >
+                            <Download className="h-2.5 w-2.5" />
+                            <span>
+                              {actionFeedback[previewImage ? 'save-image' : 'save-resp-tab'] ??
+                                (previewImage
+                                  ? t('devtools.saveImage')
+                                  : t('devtools.saveResponse'))}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              jumpToWorkbenchWithIntent(selectedRequest, {
+                                type: 'edit-response-body',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
+                          >
+                            <Pencil className="h-2.5 w-2.5" />
+                            <span>{t('devtools.editBody')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              jumpToWorkbenchWithIntent(selectedRequest, { type: 'mock-response' })
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700 hover:bg-indigo-100 dark:border-[#8ab4f8]/30 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8] dark:hover:bg-[#1a73e8]/25"
+                          >
+                            <FileCode2 className="h-2.5 w-2.5" />
+                            <span>{t('devtools.mockResponse')}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {!selectedRequest.responseBodyLoaded ? (
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.loadingResponse')}
+                        </p>
+                      ) : imageDataUrl && (!svgAsset || svgViewMode === 'preview') ? (
+                        <div className="space-y-2.5">
+                          <div
+                            className="flex min-h-[220px] max-h-[460px] items-center justify-center overflow-auto rounded-md border border-slate-200 p-4 dark:border-[#3c4043]"
+                            style={{
+                              backgroundImage:
+                                resolvedTheme === 'dark'
+                                  ? 'linear-gradient(45deg, #25262a 25%, transparent 25%), linear-gradient(-45deg, #25262a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #25262a 75%), linear-gradient(-45deg, transparent 75%, #25262a 75%)'
+                                  : 'linear-gradient(45deg, #f1f5f9 25%, transparent 25%), linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f1f5f9 75%), linear-gradient(-45deg, transparent 75%, #f1f5f9 75%)',
+                              backgroundSize: '16px 16px',
+                              backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+                              backgroundColor: resolvedTheme === 'dark' ? '#1a1b1e' : '#ffffff',
+                            }}
+                          >
+                            <img
+                              src={imageDataUrl}
+                              alt={deriveFilenameFromEntry(selectedRequest)}
+                              onLoad={(e) => {
+                                const img = e.currentTarget;
+                                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                                  setImageDims({
+                                    width: img.naturalWidth,
+                                    height: img.naturalHeight,
+                                  });
+                                }
+                              }}
+                              className="max-h-[420px] max-w-full object-contain"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
+                            {imageDims && (
+                              <span className="font-mono">
+                                {t('devtools.imageDimensions', {
+                                  width: imageDims.width,
+                                  height: imageDims.height,
+                                })}
+                              </span>
+                            )}
+                            <span className="font-mono">
+                              {selectedRequest.mimeType || 'image/*'}
+                            </span>
+                            <span className="font-mono">
+                              {formatBytes(selectedRequest.size)}
+                            </span>
+                          </div>
+                        </div>
+                      ) : selectedRequest.responseBodyEncoding === 'base64' ? (
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.binaryResponse', {
+                            mimeType: selectedRequest.mimeType || 'application/octet-stream',
+                          })}
+                        </p>
+                      ) : !selectedRequest.responseBody ? (
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.noResponseBody')}
+                        </p>
+                      ) : (
+                        <CodeEditor
+                          value={tryPrettyBody(selectedRequest.responseBody)}
+                          language={detectJsonOrTextLanguage(selectedRequest.responseBody, {
+                            mimeType: selectedRequest.mimeType,
+                          })}
+                          theme={resolvedTheme}
+                          readOnly
+                          minHeight="140px"
+                          maxHeight="520px"
+                        />
+                      )}
+                    </section>
+                  );
+                })()}
               </div>
             </>
           )}
         </main>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
