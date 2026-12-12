@@ -230,4 +230,20 @@ describe('buildRuleDraftFromNetworkEntry', () => {
       statusText: 'Not Found',
     });
   });
+
+  it('prefills block-url with blockRequest enabled and the request tab', () => {
+    const req = makeSampleRequest();
+    const result = buildRuleDraftFromNetworkEntry(req, { type: 'block-url' });
+
+    expect(result.initialTab).toBe('request');
+    expect(result.rule.name).toBe('[BLOCK] /v1/users/42');
+    expect(result.rule.enabled).toBe(true);
+    expect(result.rule.requestModify?.blockRequest).toBe(true);
+    expect(result.rule.match).toMatchObject({
+      matchType: 'wildcard',
+      pattern: 'https://api.example.com/v1/users/42*',
+      methods: ['POST'],
+      resourceTypes: ['xmlhttprequest'],
+    });
+  });
 });

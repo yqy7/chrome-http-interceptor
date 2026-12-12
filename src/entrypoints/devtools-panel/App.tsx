@@ -21,6 +21,7 @@ import {
   Code2,
   Check,
   ListFilter,
+  Ban,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CodeEditor } from '@/components/CodeEditor';
@@ -1026,6 +1027,17 @@ export function App() {
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t('devtools.createRule')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      jumpToWorkbenchWithIntent(selectedRequest, { type: 'block-url' })
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    <span>{t('devtools.blockUrl')}</span>
                   </button>
 
                   <button

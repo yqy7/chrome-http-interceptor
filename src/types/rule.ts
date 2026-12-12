@@ -122,6 +122,7 @@ export interface ScriptModification {
 }
 
 export interface RequestModification {
+  blockRequest?: boolean;
   headers?: HeaderOperation[];
   queryParams?: QueryParamOperation[];
   body?: BodyModification;
@@ -179,6 +180,7 @@ export interface AppConfig {
 }
 
 export type RuleCapability =
+  | 'Block'
   | 'Redirect'
   | 'Script'
   | 'Header'
@@ -254,6 +256,9 @@ export function createDefaultConfig(): AppConfig {
 }
 
 export function getRuleCapabilities(rule: InterceptRule): RuleCapability[] {
+  if (rule.requestModify?.blockRequest) {
+    return ['Block'];
+  }
   const caps: RuleCapability[] = [];
   if (rule.requestModify?.redirect && rule.requestModify.redirect.mode !== 'none') {
     caps.push('Redirect');
@@ -409,6 +414,7 @@ export function validateAndNormalizeConfig(
       requestModify: {
         ...base.requestModify,
         ...rawReqModify,
+        blockRequest: Boolean(rawReqModify?.blockRequest),
         redirect: sanitizeRedirect(rawReqModify?.redirect),
         script: sanitizeScript(rawReqModify?.script),
       },

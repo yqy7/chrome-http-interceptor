@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Ban,
   CheckCircle2,
   FlaskConical,
   RotateCcw,
@@ -612,6 +613,45 @@ export function RuleEditor({
 
             {activeTab === 'request' ? (
               <div className="space-y-4">
+                {/* Block Request (DNR Block) */}
+                <div
+                  className={`rounded-lg border p-4 transition-colors ${
+                    draft.requestModify?.blockRequest
+                      ? 'border-rose-300 bg-rose-50/70 dark:border-rose-500/40 dark:bg-rose-500/15'
+                      : 'border-slate-200 bg-white dark:border-[#3c4043] dark:bg-[#292a2d]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <Ban
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          draft.requestModify?.blockRequest
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-slate-400 dark:text-[#9aa0a6]'
+                        }`}
+                      />
+                      <div>
+                        <h3 className="text-xs font-semibold text-slate-800 dark:text-[#e8eaed]">
+                          {t('editor.blockRequestTitle')}
+                        </h3>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
+                          {t('editor.blockRequestDesc')}
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={Boolean(draft.requestModify?.blockRequest)}
+                      onChange={(blockRequest) =>
+                        setDraft({
+                          ...draft,
+                          requestModify: { ...draft.requestModify, blockRequest },
+                        })
+                      }
+                      ariaLabel={t('editor.blockRequestTitle')}
+                    />
+                  </div>
+                </div>
+
                 <RedirectEditor
                   value={draft.requestModify?.redirect ?? { mode: 'none' }}
                   matchType={draft.match.matchType}

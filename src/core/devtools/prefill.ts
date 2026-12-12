@@ -20,6 +20,7 @@ export interface PendingRuleDraftPayload {
 
 export type EditRuleIntent =
   | { type: 'create-rule' }
+  | { type: 'block-url' }
   | { type: 'edit-request-header'; name: string; value: string }
   | { type: 'remove-request-header'; name: string }
   | { type: 'edit-response-header'; name: string; value: string }
@@ -88,6 +89,15 @@ export function buildRuleDraftFromNetworkEntry(
 
   switch (intent.type) {
     case 'create-rule':
+      initialTab = 'request';
+      break;
+
+    case 'block-url':
+      rule.name = rule.name.replace(/^\[[^\]]+\]\s*/, '[BLOCK] ');
+      rule.requestModify = {
+        ...rule.requestModify,
+        blockRequest: true,
+      };
       initialTab = 'request';
       break;
 

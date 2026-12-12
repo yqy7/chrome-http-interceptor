@@ -5,11 +5,13 @@ export type InterceptLogChannel = 'fetch' | 'xhr';
 export type InterceptLogOutcome =
   | 'modified'
   | 'mocked'
+  | 'blocked'
   | 'skipped'
   | 'partial'
   | 'error';
 
 export type InterceptLogAction =
+  | 'block'
   | 'redirect'
   | 'requestScript'
   | 'responseScript'

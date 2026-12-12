@@ -38,7 +38,8 @@
 ## 功能特性
 
 - **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
-- **请求阶段修改**：
+- **请求阶段修改与屏蔽**：
+  - **请求屏蔽 / 舍弃（DNR Block）**：基于 `chrome.declarativeNetRequest` 原生 `block` 动作在浏览器网络层直接阻断并丢弃匹配请求（`ERR_BLOCKED_BY_CLIENT`），不发往服务器，并支持在 DevTools 面板一键点击 **屏蔽此 URL**。
   - **URL 替换 / 重定向（URL Rewrite / Redirect）**：基于 `chrome.declarativeNetRequest` 原生实现 URL 替换，支持替换为完整 URL（`url`）、替换域名 / 路径 / 端口（`transform`，如仅改域名为 `localhost`、端口为 `3000` 即可保留原路径和参数）及正则替换 URL（`\1`、`\2`，如将 `/api/v1/(.*)` 替换为 `/api/v2/\1`），并在测试器中提供替换后 URL 预览与潜在循环警告。
   - **请求头（Request Headers）**：通过 `chrome.declarativeNetRequest` 实现增、改、删（`set` / `append` / `remove`），支持修改 `Origin`、`Referer`、`User-Agent`、`Cookie` 等浏览器受限请求头。
   - **Query 参数**：通过 `chrome.declarativeNetRequest` 自动新增、覆盖或移除 URL 查询参数。

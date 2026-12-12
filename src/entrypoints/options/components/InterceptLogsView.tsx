@@ -38,12 +38,14 @@ const LEVEL_STYLES: Record<InterceptLogLevel, string> = {
 const OUTCOME_KEYS: Record<InterceptLogOutcome, I18nKey> = {
   modified: 'logs.outcome.modified',
   mocked: 'logs.outcome.mocked',
+  blocked: 'logs.outcome.blocked',
   skipped: 'logs.outcome.skipped',
   partial: 'logs.outcome.partial',
   error: 'logs.outcome.error',
 };
 
 const ACTION_KEYS: Record<InterceptLogAction, I18nKey> = {
+  block: 'logs.action.block',
   redirect: 'logs.action.redirect',
   requestScript: 'logs.action.requestScript',
   responseScript: 'logs.action.responseScript',

@@ -319,6 +319,102 @@ describe('Main World fetch & XHR Hooks', () => {
     });
   });
 
+  it('passes through fetch for blockRequest rules, skips modifications/mock, and logs blocked', async () => {
+    const config = createDefaultConfig();
+    config.rules.push(
+      createEmptyRule({
+        id: 'block-fetch',
+        name: 'Block Fetch',
+        match: { matchType: 'contains', pattern: '/api/block-fetch' },
+        requestModify: {
+          blockRequest: true,
+          body: { mode: 'json-merge', jsonMerge: { injected: true } },
+          script: {
+            enabled: true,
+            code: 'return { mock: { status: 200, bodyJson: { hacked: true } } };',
+          },
+        },
+        responseModify: {
+          shortCircuitMock: true,
+          statusCode: 200,
+          body: { mode: 'replace', content: '{"mock":true}' },
+        },
+      }),
+    );
+    runtime.setConfig(config);
+
+    const res = await window.fetch('/api/block-fetch', {
+      method: 'POST',
+      body: '{"raw":true}',
+    });
+
+    expect(mockOrigFetch).toHaveBeenCalledTimes(1);
+    const sentInit = mockOrigFetch.mock.calls[0]?.[1] as RequestInit;
+    expect(sentInit.body).toBe('{"raw":true}');
+    expect(await res.json()).toEqual({ server: true, user: { role: 'user' } });
+
+    expect(capturedLogs).toHaveLength(1);
+    expect(capturedLogs[0]).toMatchObject({
+      level: 'info',
+      channel: 'fetch',
+      ruleId: 'block-fetch',
+      outcome: 'blocked',
+      actions: ['block'],
+    });
+  });
+
+  it('passes through XMLHttpRequest for blockRequest rules, skips mock, and logs blocked', () => {
+    const origSend = XMLHttpRequest.prototype.send;
+    const sendSpy = vi.fn();
+    runtime.uninstall();
+    XMLHttpRequest.prototype.send = sendSpy;
+
+    const localRuntime = installHttpHooks(window, createDefaultConfig(), {
+      onLog: (entry) => capturedLogs.push(entry),
+      executeScript: executeScriptInProcess,
+    });
+
+    try {
+      const config = createDefaultConfig();
+      config.rules.push(
+        createEmptyRule({
+          id: 'block-xhr',
+          name: 'Block XHR',
+          match: { matchType: 'contains', pattern: '/api/block-xhr' },
+          requestModify: {
+            blockRequest: true,
+            body: { mode: 'json-merge', jsonMerge: { injected: true } },
+          },
+          responseModify: {
+            shortCircuitMock: true,
+            statusCode: 200,
+            headers: [{ op: 'set', name: 'x-xhr-mock', value: '1' }],
+            body: { mode: 'replace', content: '{"mock":true}' },
+          },
+        }),
+      );
+      localRuntime.setConfig(config);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/block-xhr');
+      xhr.send('{"raw":true}');
+
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      expect(sendSpy.mock.calls[0]?.[0]).toBe('{"raw":true}');
+      expect(capturedLogs).toHaveLength(1);
+      expect(capturedLogs[0]).toMatchObject({
+        level: 'info',
+        channel: 'xhr',
+        ruleId: 'block-xhr',
+        outcome: 'blocked',
+        actions: ['block'],
+      });
+    } finally {
+      localRuntime.uninstall();
+      XMLHttpRequest.prototype.send = origSend;
+    }
+  });
+
   it('skips fetch and XHR when resourceTypes excludes xmlhttprequest, and intercepts when included', async () => {
     const config = createDefaultConfig();
     const rule = createEmptyRule({

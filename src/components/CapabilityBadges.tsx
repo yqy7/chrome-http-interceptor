@@ -6,6 +6,7 @@ import {
 } from '@/types/rule';
 
 const BADGE_STYLES: Record<RuleCapability, string> = {
+  Block: 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40',
   Redirect: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
   Script: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
   Header: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
@@ -16,6 +17,7 @@ const BADGE_STYLES: Record<RuleCapability, string> = {
 };
 
 const CAP_KEYS: Record<RuleCapability, I18nKey> = {
+  Block: 'cap.Block',
   Redirect: 'cap.Redirect',
   Script: 'cap.Script',
   Header: 'cap.Header',

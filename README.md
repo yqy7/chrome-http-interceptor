@@ -38,7 +38,8 @@ Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrom
 ## Features
 
 - **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.
-- **Request Modification**:
+- **Request Modification & Blocking**:
+  - **Request Blocking (`DNR Block`)**: Drop matching requests natively at the browser network layer (`action: { type: 'block' }`) without hitting the server, with one-click **Block URL** from the DevTools panel.
   - **URL Rewrite / Redirect**: Native MV3 URL rewriting via `chrome.declarativeNetRequest` supporting full target URL replacement (`url`), host/port/path replacement (`transform`, e.g. forwarding a domain to `localhost:3000` while keeping path and query), and regex URL replacement (`\1`, `\2`, e.g. rewriting `/api/v1/(.*)` to `/api/v2/\1`), complete with rewritten URL preview and loop detection.
   - **Request Headers**: `set`, `append`, or `remove` headers (including browser-restricted headers like `Origin`, `Referer`, `User-Agent`, `Cookie`) via `chrome.declarativeNetRequest`.
   - **Query Parameters**: `set` or `remove` URL query parameters via `chrome.declarativeNetRequest`.

@@ -95,6 +95,14 @@ describe('Options New Rule Draft Flow', () => {
     };
     expect(isRuleDirty(base, clone)).toBe(true);
 
+    // Block request toggle
+    const cloneBlock = structuredClone(base);
+    cloneBlock.requestModify = {
+      ...cloneBlock.requestModify,
+      blockRequest: true,
+    };
+    expect(isRuleDirty(base, cloneBlock)).toBe(true);
+
     // Redirect change
     const cloneRedirect = structuredClone(base);
     cloneRedirect.requestModify = {

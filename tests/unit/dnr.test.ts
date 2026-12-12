@@ -181,4 +181,56 @@ describe('DNR Rule Compiler', () => {
     });
     expect(dnrRules[3]!.condition.regexFilter).toBe('^https://old\\.com/(.*)$');
   });
+
+  it('compiles blockRequest into a single native block rule and skips other actions', () => {
+    const config = createDefaultConfig();
+    const headerRule = createEmptyRule({
+      name: 'Header Rule',
+      match: { matchType: 'contains', pattern: 'https://api.example.com/keep' },
+      requestModify: { headers: [{ op: 'set', name: 'X-Keep', value: '1' }] },
+    });
+    const blockRule = createEmptyRule({
+      id: 'block-1',
+      name: 'Block Tracking',
+      match: {
+        matchType: 'wildcard',
+        pattern: 'https://api.example.com/track/*',
+        methods: ['POST'],
+        resourceTypes: ['xmlhttprequest', 'ping'],
+      },
+      requestModify: {
+        blockRequest: true,
+        headers: [{ op: 'set', name: 'X-Ignored', value: '1' }],
+        queryParams: [{ op: 'set', key: 'debug', value: '1' }],
+        redirect: { mode: 'url', url: 'https://ignored.example.com' },
+        script: { enabled: true, code: 'return req;' },
+      },
+      responseModify: {
+        shortCircuitMock: true,
+        statusCode: 200,
+        headers: [{ op: 'set', name: 'X-Resp', value: '1' }],
+      },
+    });
+
+    config.rules = [headerRule, blockRule];
+    const dnrRules = compileRulesToDnr(config);
+
+    // Header rule compiles normally; the block rule contributes exactly one rule.
+    expect(dnrRules).toHaveLength(2);
+    expect(dnrRules[0]!.action.type).toBe('modifyHeaders');
+
+    const blockDnr = dnrRules[1]!;
+    expect(blockDnr.action).toEqual({ type: 'block' });
+    expect(blockDnr.condition).toEqual({
+      urlFilter: 'https://api.example.com/track/*',
+      requestMethods: ['post'],
+      resourceTypes: ['xmlhttprequest', 'ping'],
+    });
+    expect(dnrRules.some((r) => r.action.type === 'redirect')).toBe(false);
+
+    // A disabled block rule generates nothing.
+    const disabledConfig = createDefaultConfig();
+    disabledConfig.rules = [{ ...blockRule, enabled: false }];
+    expect(compileRulesToDnr(disabledConfig)).toEqual([]);
+  });
 });

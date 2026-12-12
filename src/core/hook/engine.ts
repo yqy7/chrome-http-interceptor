@@ -456,6 +456,21 @@ export function installHttpHooks(
 
     const primaryRule = matchedRules[0]!;
     const startTime = Date.now();
+    const blockRule = matchedRules.find((r) => r.requestModify?.blockRequest);
+    if (blockRule) {
+      emitLog({
+        level: 'info',
+        channel: 'fetch',
+        method,
+        url: resolvedUrl,
+        ruleId: blockRule.id,
+        ruleName: blockRule.name,
+        outcome: 'blocked',
+        actions: ['block'],
+        durationMs: Date.now() - startTime,
+      });
+      return origFetch(input, init);
+    }
     const actions: InterceptLogAction[] = [];
     let warningReason: InterceptLogReasonCode | undefined;
     let detail: string | undefined;
@@ -1036,6 +1051,21 @@ export function installHttpHooks(
 
     const primaryRule = matchedRules[0]!;
     const startTime = Date.now();
+    const blockRule = matchedRules.find((r) => r.requestModify?.blockRequest);
+    if (blockRule) {
+      emitLog({
+        level: 'info',
+        channel: 'xhr',
+        method: meta.method,
+        url: meta.url,
+        ruleId: blockRule.id,
+        ruleName: blockRule.name,
+        outcome: 'blocked',
+        actions: ['block'],
+        durationMs: Date.now() - startTime,
+      });
+      return origXhrSend.call(this, body);
+    }
     const actions: InterceptLogAction[] = [];
     let warningReason: InterceptLogReasonCode | undefined;
     let detail: string | undefined;

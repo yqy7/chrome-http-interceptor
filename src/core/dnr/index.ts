@@ -203,13 +203,28 @@ export function compileRulesToDnr(config: AppConfig): DnrRule[] {
 
   config.rules.forEach((rule, index) => {
     if (!rule.enabled) return;
-    // Short-circuit mock rules are fulfilled directly in Main World without hitting the network.
-    if (rule.responseModify?.shortCircuitMock) return;
 
     const condition = buildDnrUrlCondition(rule);
     if (!condition) return;
 
     const priority = Math.max(1, 10000 - index);
+
+    // Blocking takes precedence over every other action: emit a single native
+    // `block` rule and skip header/redirect compilation for this rule.
+    if (rule.requestModify?.blockRequest) {
+      dnrRules.push({
+        id: nextId++,
+        priority,
+        action: {
+          type: 'block' as chrome.declarativeNetRequest.RuleActionType,
+        },
+        condition: { ...condition },
+      });
+      return;
+    }
+
+    // Short-circuit mock rules are fulfilled directly in Main World without hitting the network.
+    if (rule.responseModify?.shortCircuitMock) return;
 
     const requestHeaders = toDnrHeaderInfos(rule.requestModify?.headers);
     const responseHeaders = toDnrHeaderInfos(rule.responseModify?.headers);
