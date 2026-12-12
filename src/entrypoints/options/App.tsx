@@ -7,6 +7,7 @@ import {
   type OptionsEditorTab,
   type PendingRuleDraftPayload,
 } from '@/core/devtools/prefill';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useInterceptLogs } from '@/hooks/useInterceptLogs';
 import { useI18n } from '@/i18n/useI18n';
@@ -40,6 +41,7 @@ export default function App() {
     loading,
     setGlobalEnabled,
     setLocale,
+    setTheme,
     setLoggingEnabled,
     toggleRule,
     upsertRule,
@@ -55,6 +57,8 @@ export default function App() {
     clearLogs,
     warnErrorCount,
   } = useInterceptLogs();
+
+  const resolvedTheme = useAppTheme(config.theme);
 
   const { t, locale } = useI18n(
     config.locale,
@@ -272,7 +276,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+      <div className="flex h-screen items-center justify-center bg-slate-100 text-sm text-slate-500 dark:bg-[#202124] dark:text-[#9aa0a6]">
         {t('app.workbenchLoading')}
       </div>
     );
@@ -281,7 +285,7 @@ export default function App() {
   const activeEditorRule = draftNewRule ?? selectedRule;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-100">
+    <div className="flex h-screen w-full overflow-hidden bg-slate-100 dark:bg-[#202124]">
       <RuleSidebar
         config={config}
         selectedRuleId={selectedRuleId}
@@ -290,7 +294,10 @@ export default function App() {
         activeView={activeView}
         warnErrorCount={warnErrorCount}
         locale={locale}
+        theme={config.theme ?? 'auto'}
+        resolvedTheme={resolvedTheme}
         onChangeLocale={(next) => void setLocale(next)}
+        onChangeTheme={(next) => void setTheme(next)}
         onChangeView={handleChangeView}
         t={t}
         onSelectRule={(id) => {
@@ -334,6 +341,7 @@ export default function App() {
           rule={activeEditorRule}
           isNewDraft={draftNewRule !== null}
           initialTab={draftNewRule ? draftInitialTab : 'request'}
+          resolvedTheme={resolvedTheme}
           onSave={handleSaveRule}
           onDiscard={handleDiscardDraft}
           onDirtyChange={setIsEditorDirty}
@@ -342,19 +350,19 @@ export default function App() {
         />
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
             <Shield className="h-7 w-7" />
           </div>
-          <h2 className="mt-4 text-base font-semibold text-slate-900">
+          <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-[#e8eaed]">
             {t('options.noRuleTitle')}
           </h2>
-          <p className="mt-1 max-w-sm text-xs text-slate-500">
+          <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-[#9aa0a6]">
             {t('options.noRuleDesc')}
           </p>
           <button
             type="button"
             onClick={() => runWithDirtyGuard(startNewDraft)}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('options.createFirstRule')}</span>

@@ -3,6 +3,7 @@ import { Code2, Play, Terminal } from 'lucide-react';
 import { CodeEditor } from '@/components/CodeEditor';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { RUNTIME_MSG_EXEC_SCRIPT } from '@/core/hook/protocol';
+import type { ResolvedTheme } from '@/core/theme';
 import type {
   ScriptExecutionRequest,
   ScriptExecutionResult,
@@ -18,6 +19,7 @@ interface ScriptEditorProps {
   value: ScriptModification;
   onChange: (next: ScriptModification) => void;
   t: TranslateFn;
+  theme?: ResolvedTheme;
 }
 
 const DEFAULT_SAMPLE_REQ = JSON.stringify(
@@ -50,6 +52,7 @@ export function ScriptEditor({
   value,
   onChange,
   t,
+  theme = 'light',
 }: ScriptEditorProps) {
   const [sampleReqText, setSampleReqText] = useState(DEFAULT_SAMPLE_REQ);
   const [sampleResText, setSampleResText] = useState(DEFAULT_SAMPLE_RES);
@@ -104,18 +107,18 @@ export function ScriptEditor({
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
+    <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-[#3c4043] dark:bg-[#292a2d]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Code2 className="h-4 w-4 text-fuchsia-600" />
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+          <Code2 className="h-4 w-4 text-fuchsia-600 dark:text-fuchsia-400" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-[#e8eaed]">
             {phase === 'request' ? t('script.reqTitle') : t('script.respTitle')}
           </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5" title={t('script.priorityHint')}>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-[#9aa0a6]">
               {t('script.priorityLabel')}
             </span>
             <input
@@ -131,12 +134,12 @@ export function ScriptEditor({
                   priority: raw === '' ? 0 : Number(raw),
                 });
               }}
-              className="w-20 rounded border border-slate-200 px-2 py-0.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              className="w-20 rounded border border-slate-200 px-2 py-0.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:focus:border-[#8ab4f8]"
             />
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-[#9aa0a6]">
               {t('script.stageLabel')}
             </span>
             <select
@@ -147,7 +150,7 @@ export function ScriptEditor({
                   runStage: e.target.value as ScriptRunStage,
                 })
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:focus:border-[#8ab4f8] dark:focus:bg-[#202124]"
             >
               <option value="after-declarative">{t('script.stageAfter')}</option>
               <option value="before-declarative">{t('script.stageBefore')}</option>
@@ -155,7 +158,7 @@ export function ScriptEditor({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-[#9aa0a6]">
               {t('script.timeoutLabel')}
             </span>
             <input
@@ -170,12 +173,12 @@ export function ScriptEditor({
                   timeoutMs: Number(e.target.value) || 3000,
                 })
               }
-              className="w-20 rounded border border-slate-200 px-2 py-0.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              className="w-20 rounded border border-slate-200 px-2 py-0.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:focus:border-[#8ab4f8]"
             />
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-600">
+            <span className="text-xs font-medium text-slate-600 dark:text-[#9aa0a6]">
               {t('script.enableLabel')}
             </span>
             <ToggleSwitch
@@ -188,13 +191,13 @@ export function ScriptEditor({
         </div>
       </div>
 
-      <p className="mb-2.5 text-[11px] text-slate-500">
+      <p className="mb-2.5 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
         {phase === 'request' ? t('script.reqHint') : t('script.respHint')}
       </p>
 
       {/* Templates */}
       <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-slate-500">
+        <span className="text-[11px] font-medium text-slate-500 dark:text-[#9aa0a6]">
           {t('script.templatesLabel')}
         </span>
         {phase === 'request' ? (
@@ -206,7 +209,7 @@ export function ScriptEditor({
                   `req.headers['x-timestamp'] = String(Date.now());\nconsole.log('Added timestamp header');\nreturn req;`,
                 )
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
             >
               {t('script.tplSignHeader')}
             </button>
@@ -217,7 +220,7 @@ export function ScriptEditor({
                   `if (req.bodyJson && typeof req.bodyJson === 'object') {\n  req.bodyJson.injected = true;\n}\nreturn req;`,
                 )
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
             >
               {t('script.tplModifyReqJson')}
             </button>
@@ -228,7 +231,7 @@ export function ScriptEditor({
                   `if (req.query.mock === '1') {\n  return {\n    mock: {\n      status: 200,\n      headers: { 'content-type': 'application/json' },\n      bodyJson: { mocked: true, from: 'onRequest' }\n    }\n  };\n}\nreturn req;`,
                 )
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
             >
               {t('script.tplCondMock')}
             </button>
@@ -242,7 +245,7 @@ export function ScriptEditor({
                   `if (res.bodyJson && typeof res.bodyJson === 'object') {\n  res.bodyJson.patchedByScript = true;\n}\nconsole.log('Patched response JSON');\nreturn res;`,
                 )
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
             >
               {t('script.tplPatchRespJson')}
             </button>
@@ -253,7 +256,7 @@ export function ScriptEditor({
                   `if (res.status >= 500) {\n  res.status = 200;\n  res.statusText = 'OK';\n  res.bodyJson = { fallback: true };\n}\nreturn res;`,
                 )
               }
-              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
+              className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
             >
               {t('script.tplCondStatus')}
             </button>
@@ -265,7 +268,7 @@ export function ScriptEditor({
         value={value.code}
         onChange={(code) => onChange({ ...value, code })}
         language="javascript"
-        theme="light"
+        theme={theme}
         minHeight="180px"
         maxHeight="360px"
         placeholder={
@@ -276,26 +279,26 @@ export function ScriptEditor({
       />
 
       {emptyCodeInvalid && (
-        <p className="mt-1.5 text-xs text-rose-600">{t('script.errEmptyCode')}</p>
+        <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{t('script.errEmptyCode')}</p>
       )}
       {timeoutInvalid && (
-        <p className="mt-1.5 text-xs text-rose-600">
+        <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
           {t('script.errInvalidTimeout')}
         </p>
       )}
       {priorityInvalid && (
-        <p className="mt-1.5 text-xs text-rose-600">
+        <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
           {t('script.errInvalidPriority')}
         </p>
       )}
 
       {/* Dry-run Tester */}
-      <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+      <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-[#3c4043] dark:bg-[#202124]">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => setShowTester((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-indigo-600"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-indigo-600 dark:text-[#e8eaed] dark:hover:text-[#8ab4f8]"
           >
             <Terminal className="h-3.5 w-3.5" />
             <span>{t('script.testRunnerTitle')}</span>
@@ -323,14 +326,14 @@ export function ScriptEditor({
               }`}
             >
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-[#9aa0a6]">
                   {t('script.testSampleReq')}
                 </label>
                 <CodeEditor
                   value={sampleReqText}
                   onChange={setSampleReqText}
                   language="json"
-                  theme="light"
+                  theme={theme}
                   minHeight="120px"
                   maxHeight="220px"
                 />
@@ -338,14 +341,14 @@ export function ScriptEditor({
 
               {phase === 'response' && (
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-[#9aa0a6]">
                     {t('script.testSampleRes')}
                   </label>
                   <CodeEditor
                     value={sampleResText}
                     onChange={setSampleResText}
                     language="json"
-                    theme="light"
+                    theme={theme}
                     minHeight="120px"
                     maxHeight="220px"
                   />
@@ -354,26 +357,26 @@ export function ScriptEditor({
             </div>
 
             {testResult && (
-              <div className="space-y-2 rounded border border-slate-200 bg-white p-2.5">
+              <div className="space-y-2 rounded border border-slate-200 bg-white p-2.5 dark:border-[#3c4043] dark:bg-[#292a2d]">
                 {testResult.logs.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[11px] font-semibold text-slate-600">
+                    <p className="mb-1 text-[11px] font-semibold text-slate-600 dark:text-[#9aa0a6]">
                       {t('script.testConsole')}
                     </p>
-                    <div className="max-h-28 space-y-1 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-800">
+                    <div className="max-h-28 space-y-1 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-800 dark:border-[#3c4043] dark:bg-[#1a1b1e] dark:text-[#e8eaed]">
                       {testResult.logs.map((l, idx) => {
                         const badgeClass =
                           l.level === 'error'
-                            ? 'bg-rose-100 text-rose-700'
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
                             : l.level === 'warn'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-200/80 text-slate-700';
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                              : 'bg-slate-200/80 text-slate-700 dark:bg-[#35363a] dark:text-[#9aa0a6]';
                         const textClass =
                           l.level === 'error'
-                            ? 'text-rose-700'
+                            ? 'text-rose-700 dark:text-rose-300'
                             : l.level === 'warn'
-                              ? 'text-amber-800'
-                              : 'text-slate-800';
+                              ? 'text-amber-800 dark:text-amber-300'
+                              : 'text-slate-800 dark:text-[#e8eaed]';
                         return (
                           <div key={idx} className="flex items-start gap-1.5 leading-relaxed">
                             <span
@@ -392,7 +395,7 @@ export function ScriptEditor({
                 )}
 
                 <div>
-                  <p className="mb-1 text-[11px] font-semibold text-slate-600">
+                  <p className="mb-1 text-[11px] font-semibold text-slate-600 dark:text-[#9aa0a6]">
                     {t('script.testOutput')}
                   </p>
                   {testResult.ok ? (
@@ -407,13 +410,13 @@ export function ScriptEditor({
                         2,
                       )}
                       language="json"
-                      theme="light"
+                      theme={theme}
                       readOnly
                       minHeight="80px"
                       maxHeight="220px"
                     />
                   ) : (
-                    <pre className="rounded border border-rose-200 bg-rose-50 p-2 font-mono text-[11px] text-rose-700">
+                    <pre className="rounded border border-rose-200 bg-rose-50 p-2 font-mono text-[11px] text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
                       {testResult.error}
                     </pre>
                   )}

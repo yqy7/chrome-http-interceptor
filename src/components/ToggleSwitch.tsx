@@ -33,7 +33,9 @@ export function ToggleSwitch({
         onChange(!checked);
       }}
       className={`relative inline-flex shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 ${trackClass} ${
-        checked ? 'bg-indigo-600' : 'bg-slate-300'
+        checked
+          ? 'bg-indigo-600 dark:bg-[#1a73e8]'
+          : 'bg-slate-300 dark:bg-[#5f6368]'
       }`}
     >
       <span

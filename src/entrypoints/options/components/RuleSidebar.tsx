@@ -15,10 +15,12 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
 import { GitHubLink } from '@/components/GitHubLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
+import type { ResolvedTheme } from '@/core/theme';
 import { exportConfigJson, importConfigJson } from '@/core/storage';
 import type { I18nKey } from '@/i18n';
-import type { AppConfig, AppLocale, InterceptRule } from '@/types/rule';
+import type { AppConfig, AppLocale, InterceptRule, ThemePreference } from '@/types/rule';
 
 type TranslateFn = (key: I18nKey, params?: Record<string, string | number>) => string;
 
@@ -30,7 +32,10 @@ interface RuleSidebarProps {
   activeView: 'rules' | 'logs';
   warnErrorCount: number;
   locale: AppLocale;
+  theme: ThemePreference;
+  resolvedTheme: ResolvedTheme;
   onChangeLocale: (next: AppLocale) => void;
+  onChangeTheme: (next: ThemePreference) => void;
   onChangeView: (view: 'rules' | 'logs') => void;
   t: TranslateFn;
   onSelectRule: (id: string) => void;
@@ -51,7 +56,10 @@ export function RuleSidebar({
   activeView,
   warnErrorCount,
   locale,
+  theme,
+  resolvedTheme,
   onChangeLocale,
+  onChangeTheme,
   onChangeView,
   t,
   onSelectRule,
@@ -110,17 +118,17 @@ export function RuleSidebar({
   };
 
   return (
-    <aside className="flex h-screen w-80 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <aside className="flex h-screen w-80 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-[#3c4043] dark:bg-[#292a2d]">
       {/* Brand + Global Switch */}
-      <div className="border-b border-slate-200 px-4 py-3">
+      <div className="border-b border-slate-200 px-4 py-3 dark:border-[#3c4043]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandLogo paused={!config.globalEnabled} size={32} />
             <div>
-              <h1 className="text-sm font-semibold text-slate-900">
+              <h1 className="text-sm font-semibold text-slate-900 dark:text-[#e8eaed]">
                 {t('app.name')}
               </h1>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-[#9aa0a6]">
                 {config.globalEnabled
                   ? t('sidebar.statusActive')
                   : t('sidebar.statusPaused')}{' '}
@@ -135,10 +143,16 @@ export function RuleSidebar({
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-          <span className="text-[11px] text-slate-500">{t('locale.label')}</span>
+        <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-[#3c4043]">
+          <GitHubLink t={t} />
           <div className="flex items-center gap-1.5">
-            <GitHubLink t={t} />
+            <ThemeSwitcher
+              compact
+              value={theme}
+              resolvedTheme={resolvedTheme}
+              onChange={onChangeTheme}
+              t={t}
+            />
             <LocaleSwitcher
               compact
               value={locale}
@@ -149,14 +163,14 @@ export function RuleSidebar({
         </div>
 
         {/* View Switcher */}
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-1">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-1 dark:bg-[#202124]">
           <button
             type="button"
             onClick={() => onChangeView('rules')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
               activeView === 'rules'
-                ? 'bg-white text-slate-900 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
             }`}
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -167,8 +181,8 @@ export function RuleSidebar({
             onClick={() => onChangeView('logs')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
               activeView === 'logs'
-                ? 'bg-white text-slate-900 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#35363a] dark:text-[#e8eaed]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
@@ -183,23 +197,23 @@ export function RuleSidebar({
       </div>
 
       {/* Actions + Search */}
-      <div className="space-y-2 border-b border-slate-200 p-3">
+      <div className="space-y-2 border-b border-slate-200 p-3 dark:border-[#3c4043]">
         <button
           type="button"
           onClick={onCreateRule}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{t('sidebar.newRule')}</span>
         </button>
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('sidebar.searchPlaceholder')}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8] dark:focus:bg-[#202124]"
           />
         </div>
       </div>
@@ -207,7 +221,7 @@ export function RuleSidebar({
       {/* Rule List */}
       <div className="flex-1 overflow-y-auto p-2">
         {filteredRules.length === 0 && !draftNewRule ? (
-          <div className="px-4 py-10 text-center text-xs text-slate-400">
+          <div className="px-4 py-10 text-center text-xs text-slate-400 dark:text-[#9aa0a6]">
             {config.rules.length === 0
               ? t('sidebar.emptyRules')
               : t('sidebar.emptySearch')}
@@ -215,25 +229,25 @@ export function RuleSidebar({
         ) : (
           <ul className="space-y-1.5">
             {draftNewRule && (
-              <li className="rounded-lg border border-dashed border-indigo-400 bg-indigo-50/70 p-2.5">
+              <li className="rounded-lg border border-dashed border-indigo-400 bg-indigo-50/70 p-2.5 dark:border-[#8ab4f8] dark:bg-[#1a73e8]/15">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-indigo-900">
+                  <span className="truncate text-xs font-semibold text-indigo-900 dark:text-[#e8eaed]">
                     {draftNewRule.name || t('editor.untitled')}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                       {t('sidebar.unsavedBadge')}
                     </span>
-                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white dark:bg-[#1a73e8]">
                       {t('sidebar.draftBadge')}
                     </span>
                   </div>
                 </div>
-                <p className="mt-0.5 truncate font-mono text-[11px] text-indigo-700/80">
+                <p className="mt-0.5 truncate font-mono text-[11px] text-indigo-700/80 dark:text-[#8ab4f8]">
                   {draftNewRule.match.pattern || t('sidebar.emptyPattern')}
                 </p>
-                <p className="mt-1 text-[10px] text-indigo-600">
+                <p className="mt-1 text-[10px] text-indigo-600 dark:text-[#9aa0a6]">
                   {t('sidebar.draftSubtitle')}
                 </p>
               </li>
@@ -249,8 +263,8 @@ export function RuleSidebar({
                   onClick={() => onSelectRule(rule.id)}
                   className={`group cursor-pointer rounded-lg border p-2.5 transition-colors ${
                     isSelected
-                      ? 'border-indigo-500 bg-indigo-50/50'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
+                      ? 'border-indigo-500 bg-indigo-50/50 dark:border-[#8ab4f8] dark:bg-[#1a73e8]/15'
+                      : 'border-slate-200 bg-white hover:border-slate-300 dark:border-[#3c4043] dark:bg-[#202124] dark:hover:border-[#5f6368]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -258,19 +272,21 @@ export function RuleSidebar({
                       <div className="flex items-center gap-1.5">
                         <p
                           className={`truncate text-xs font-semibold ${
-                            rule.enabled ? 'text-slate-900' : 'text-slate-400'
+                            rule.enabled
+                              ? 'text-slate-900 dark:text-[#e8eaed]'
+                              : 'text-slate-400 dark:text-[#9aa0a6]'
                           }`}
                         >
                           {rule.name}
                         </p>
                         {showUnsaved && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                             {t('sidebar.unsavedBadge')}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-[#9aa0a6]">
                         {rule.match.pattern || t('sidebar.emptyPattern')}
                       </p>
                     </div>
@@ -293,7 +309,7 @@ export function RuleSidebar({
                         disabled={realIdx <= 0}
                         onClick={() => onMoveRule(rule.id, 'up')}
                         title={t('sidebar.moveUp')}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
                       >
                         <ArrowUp className="h-3 w-3" />
                       </button>
@@ -302,7 +318,7 @@ export function RuleSidebar({
                         disabled={realIdx >= config.rules.length - 1}
                         onClick={() => onMoveRule(rule.id, 'down')}
                         title={t('sidebar.moveDown')}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
                       >
                         <ArrowDown className="h-3 w-3" />
                       </button>
@@ -310,7 +326,7 @@ export function RuleSidebar({
                         type="button"
                         onClick={() => onDuplicateRule(rule.id)}
                         title={t('sidebar.duplicate')}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
                       >
                         <Copy className="h-3 w-3" />
                       </button>
@@ -318,7 +334,7 @@ export function RuleSidebar({
                         type="button"
                         onClick={() => onDeleteRule(rule.id)}
                         title={t('sidebar.delete')}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600"
+                        className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:text-[#9aa0a6] dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -332,13 +348,13 @@ export function RuleSidebar({
       </div>
 
       {/* Footer Import/Export */}
-      <div className="border-t border-slate-200 bg-slate-50 p-3">
+      <div className="border-t border-slate-200 bg-slate-50 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]">
         {importNotice && (
           <p
             className={`mb-2 rounded px-2 py-1 text-[11px] ${
               importNotice.type === 'ok'
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-rose-50 text-rose-600'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
             }`}
           >
             {importNotice.text}
@@ -348,7 +364,7 @@ export function RuleSidebar({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{t('sidebar.exportJson')}</span>
@@ -356,7 +372,7 @@ export function RuleSidebar({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>{t('sidebar.importJson')}</span>

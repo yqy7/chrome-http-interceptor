@@ -349,4 +349,8 @@ export const zhCN: I18nDictionary = {
   'devtools.themeAuto': '跟随 DevTools',
   'devtools.themeLight': '浅色',
   'devtools.themeDark': '深色',
+  'theme.label': '主题',
+  'theme.auto': '自动',
+  'theme.light': '浅色',
+  'theme.dark': '深色',
 };

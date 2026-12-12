@@ -12,14 +12,13 @@ import {
   X,
   CheckCircle2,
   Globe,
-  Sun,
-  Moon,
-  Monitor,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CodeEditor } from '@/components/CodeEditor';
 import { detectJsonOrTextLanguage } from '@/components/codeEditorUtils';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useI18n } from '@/i18n/useI18n';
 import { findMatchingRules } from '@/core/matcher';
@@ -35,8 +34,6 @@ import {
   buildRuleDraftFromNetworkEntry,
   setPendingRuleDraft,
 } from '@/core/devtools/prefill';
-import { resolveDevToolsTheme } from '@/core/devtools/theme';
-import type { DevtoolsTheme } from '@/types/rule';
 
 type ResourceFilter = 'all' | 'xhr' | 'doc' | 'js' | 'css' | 'img' | 'other';
 type DetailTab = 'headers' | 'payload' | 'response';
@@ -112,17 +109,9 @@ function tryPrettyBody(body?: string): string {
 }
 
 export function App() {
-  const { config, setLocale, setDevtoolsTheme } = useInterceptorConfig();
+  const { config, setLocale, setTheme } = useInterceptorConfig();
   const { t } = useI18n(config.locale, setLocale, 'devtools.panelTitle');
-
-  const [chromeThemeName, setChromeThemeName] = useState<string | undefined>(
-    () => chrome.devtools?.panels?.themeName,
-  );
-  const [prefersDark, setPrefersDark] = useState<boolean>(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      : false,
-  );
+  const resolvedTheme = useAppTheme(config.theme, { useDevToolsApi: true });
 
   const [requests, setRequests] = useState<CapturedNetworkRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -140,53 +129,6 @@ export function App() {
 
   const harEntriesRef = useRef<Map<string, chrome.devtools.network.Request>>(new Map());
   const seqRef = useRef(0);
-
-  // Listen to Chrome DevTools theme changes and system prefers-color-scheme fallback
-  useEffect(() => {
-    let active = true;
-    const panelsApi = chrome.devtools?.panels as
-      | (typeof chrome.devtools.panels & {
-          setThemeChangeHandler?: (cb: ((themeName: string) => void) | null) => void;
-        })
-      | undefined;
-
-    if (panelsApi?.themeName) {
-      setChromeThemeName(panelsApi.themeName);
-    }
-    if (typeof panelsApi?.setThemeChangeHandler === 'function') {
-      panelsApi.setThemeChangeHandler((nextTheme: string) => {
-        if (active) {
-          setChromeThemeName(nextTheme);
-        }
-      });
-    }
-
-    const mediaQuery =
-      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-color-scheme: dark)')
-        : null;
-
-    const handleMediaChange = (e: MediaQueryListEvent) => {
-      if (active) {
-        setPrefersDark(e.matches);
-      }
-    };
-
-    mediaQuery?.addEventListener('change', handleMediaChange);
-
-    return () => {
-      active = false;
-      mediaQuery?.removeEventListener('change', handleMediaChange);
-    };
-  }, []);
-
-  const themePreference: DevtoolsTheme = config.devtoolsTheme ?? 'auto';
-  const resolvedTheme = resolveDevToolsTheme(themePreference, chromeThemeName, prefersDark);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
-    document.documentElement.style.colorScheme = resolvedTheme;
-  }, [resolvedTheme]);
 
   useEffect(() => {
     const networkApi = chrome.devtools?.network;
@@ -324,9 +266,6 @@ export function App() {
     { key: 'other', label: t('devtools.filterOther') },
   ];
 
-  const ThemeIcon =
-    themePreference === 'auto' ? Monitor : resolvedTheme === 'dark' ? Moon : Sun;
-
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-slate-900 select-text dark:bg-[#202124] dark:text-[#e8eaed]">
       {/* Top Toolbar */}
@@ -406,19 +345,14 @@ export function App() {
           </div>
 
           {/* Theme Switcher */}
-          <div className="inline-flex items-center gap-1" title={t('devtools.themeLabel')}>
-            <ThemeIcon className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-[#9aa0a6]" />
-            <select
-              aria-label={t('devtools.themeLabel')}
-              value={themePreference}
-              onChange={(e) => void setDevtoolsTheme(e.target.value as DevtoolsTheme)}
-              className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-            >
-              <option value="auto">{t('devtools.themeAuto')}</option>
-              <option value="light">{t('devtools.themeLight')}</option>
-              <option value="dark">{t('devtools.themeDark')}</option>
-            </select>
-          </div>
+          <ThemeSwitcher
+            compact
+            value={config.theme ?? 'auto'}
+            resolvedTheme={resolvedTheme}
+            onChange={(next) => void setTheme(next)}
+            t={t}
+            autoLabelKey="devtools.themeAuto"
+          />
 
           <LocaleSwitcher value={config.locale ?? 'auto'} onChange={setLocale} t={t} compact />
 

@@ -59,7 +59,7 @@
 1. **打开方式**：在任意网页按 `F12`（macOS 为 `Cmd+Option+I`）打开 Chrome 开发者工具，切换到 **`HTTP Interceptor`** 面板即可使用。
 2. **监听与筛选控制**：支持**录制中 / 已暂停**切换、**清空**列表、**保留日志（Preserve log）**（页面刷新/跳转时不清空）、按 URL / 方法 / 状态码实时过滤、按资源类型胶囊筛选（`全部` / `Fetch/XHR` / `文档` / `JS` / `CSS` / `图片` / `其他`），并在请求列表与详情中直观高亮已命中的拦截规则。
 3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 替换 URL / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数、Body 旁的**修改 / 移除 / 在规则中修改**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。
-4. **浅色 / 深色主题适配**：默认自动跟随 Chrome DevTools 当前主题（`chrome.devtools.panels.themeName`，并支持系统 `prefers-color-scheme` 兜底），同时在面板顶栏提供快捷切换器（`跟随 DevTools` / `浅色` / `深色`）。
+4. **三端联动浅色 / 深色主题**：可在 Options 工作台或 DevTools 面板顶栏随时切换 `自动 / 浅色 / 深色`（`Auto / Light / Dark`），配置实时同步至 `chrome.storage.local`，**Options、Popup 与 DevTools 三个界面立即联动切换**（`自动`模式下 DevTools 优先跟随 Chrome DevTools 主题，Options/Popup 跟随系统 `prefers-color-scheme`）。
 
 ## 技术架构
 

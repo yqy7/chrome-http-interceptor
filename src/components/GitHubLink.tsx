@@ -17,7 +17,7 @@ export function GitHubLink({ t, className = '' }: GitHubLinkProps) {
       rel="noopener noreferrer"
       title={label}
       aria-label={label}
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 ${className}`}
+      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed] ${className}`}
     >
       <svg
         viewBox="0 0 24 24"

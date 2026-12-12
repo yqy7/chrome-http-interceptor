@@ -158,14 +158,20 @@ export type AppLocale = 'auto' | 'zh-CN' | 'en';
 
 export const VALID_LOCALES: AppLocale[] = ['auto', 'zh-CN', 'en'];
 
-export type DevtoolsTheme = 'auto' | 'light' | 'dark';
+export type ThemePreference = 'auto' | 'light' | 'dark';
 
-export const VALID_DEVTOOLS_THEMES: DevtoolsTheme[] = ['auto', 'light', 'dark'];
+export const VALID_THEMES: ThemePreference[] = ['auto', 'light', 'dark'];
+
+export type DevtoolsTheme = ThemePreference;
+
+export const VALID_DEVTOOLS_THEMES: ThemePreference[] = VALID_THEMES;
 
 export interface AppConfig {
   globalEnabled: boolean;
   locale?: AppLocale;
-  devtoolsTheme?: DevtoolsTheme;
+  theme?: ThemePreference;
+  /** @deprecated Legacy field migrated into `theme` during normalization */
+  devtoolsTheme?: ThemePreference;
   loggingEnabled?: boolean;
   rules: InterceptRule[];
   groups: RuleGroup[];
@@ -239,7 +245,7 @@ export function createDefaultConfig(): AppConfig {
   return {
     globalEnabled: true,
     locale: 'auto',
-    devtoolsTheme: 'auto',
+    theme: 'auto',
     loggingEnabled: true,
     rules: [],
     groups: [],
@@ -442,19 +448,22 @@ export function validateAndNormalizeConfig(
       ? (rawLocale as AppLocale)
       : 'auto';
 
-  const rawDevtoolsTheme = input.devtoolsTheme;
-  const devtoolsTheme: DevtoolsTheme =
-    typeof rawDevtoolsTheme === 'string' &&
-    VALID_DEVTOOLS_THEMES.includes(rawDevtoolsTheme as DevtoolsTheme)
-      ? (rawDevtoolsTheme as DevtoolsTheme)
-      : 'auto';
+  const rawTheme = input.theme;
+  const rawLegacyDevtoolsTheme = input.devtoolsTheme;
+  const theme: ThemePreference =
+    typeof rawTheme === 'string' && VALID_THEMES.includes(rawTheme as ThemePreference)
+      ? (rawTheme as ThemePreference)
+      : typeof rawLegacyDevtoolsTheme === 'string' &&
+          VALID_THEMES.includes(rawLegacyDevtoolsTheme as ThemePreference)
+        ? (rawLegacyDevtoolsTheme as ThemePreference)
+        : 'auto';
 
   return {
     ok: true,
     config: {
       globalEnabled: typeof input.globalEnabled === 'boolean' ? input.globalEnabled : true,
       locale,
-      devtoolsTheme,
+      theme,
       loggingEnabled:
         typeof input.loggingEnabled === 'boolean' ? input.loggingEnabled : true,
       rules: normalizedRules,

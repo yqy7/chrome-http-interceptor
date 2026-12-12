@@ -59,7 +59,7 @@ Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrom
 1. **Open**: Press `F12` (or `Cmd+Option+I` on macOS) to open Chrome DevTools and switch to the **`HTTP Interceptor`** panel.
 2. **Monitor Controls**: Toggle **Recording / Paused**, **Clear** captured requests, enable **Preserve log** across page navigations, filter by URL / method / status code or resource type (`All`, `Fetch/XHR`, `Doc`, `JS`, `CSS`, `Img`, `Other`), and spot **Matched Rules** badges directly in the request list.
 3. **One-Click Prefilled Rule Workflow**: Select any request to inspect **Headers**, **Payload** (Query Params & Request Body), and **Response** (lazy-loaded via `getContent`). Click **Create Rule**, **Rewrite URL**, **Mock Response**, **Edit Status**, or the per-row **Edit / Remove** buttons next to any header, query parameter, or body — the extension opens the Options Workbench (`options.html`) in an unsaved new-rule draft prefilled with the URL pattern, HTTP method, resource type, and target modification so you can review and save it with one click.
-4. **Theme Adaptation**: Automatically follows Chrome DevTools' Light or Dark theme (`chrome.devtools.panels.themeName`, with `prefers-color-scheme` fallback) and includes a compact top-bar switcher (`Auto (DevTools)` / `Light` / `Dark`).
+4. **Unified Light / Dark Theme**: Switch between `Auto`, `Light`, and `Dark` in either the Options Workbench or the DevTools panel—the setting persists in `chrome.storage.local` and updates **Options, Popup, and DevTools** in real time (`Auto` follows Chrome DevTools theme in DevTools and system `prefers-color-scheme` in Options/Popup).
 
 ## Architecture
 

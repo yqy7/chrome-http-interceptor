@@ -6,13 +6,13 @@ import {
 } from '@/types/rule';
 
 const BADGE_STYLES: Record<RuleCapability, string> = {
-  Redirect: 'bg-purple-50 text-purple-700 border-purple-200',
-  Script: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
-  Header: 'bg-sky-50 text-sky-700 border-sky-200',
-  Query: 'bg-violet-50 text-violet-700 border-violet-200',
-  ReqBody: 'bg-amber-50 text-amber-700 border-amber-200',
-  Resp: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Mock: 'bg-rose-50 text-rose-700 border-rose-200',
+  Redirect: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+  Script: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
+  Header: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+  Query: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30',
+  ReqBody: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  Resp: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+  Mock: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
 };
 
 const CAP_KEYS: Record<RuleCapability, I18nKey> = {

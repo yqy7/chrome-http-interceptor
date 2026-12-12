@@ -349,6 +349,10 @@ export const en = {
   'devtools.themeAuto': 'Auto (DevTools)',
   'devtools.themeLight': 'Light',
   'devtools.themeDark': 'Dark',
+  'theme.label': 'Theme',
+  'theme.auto': 'Auto',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
 } as const;
 
 export type I18nKey = keyof typeof en;
