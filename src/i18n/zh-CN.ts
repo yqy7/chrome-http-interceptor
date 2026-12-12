@@ -558,7 +558,7 @@ export const zhCN: I18nDictionary = {
   'devtools.viewCookies': 'Cookie 对账',
   'devtools.cookiesHelpLabel': 'Cookie 对账说明',
   'devtools.cookiesHelpHint':
-    '左：该请求实际发出的 Cookie（历史快照）；右：此刻存储中的 Cookie。状态：一致 / 已变更（请求后被覆盖）/ 应发未发（被 SameSite、Secure、Path 或分区挡下）/ 已不存在（请求后被删或由规则追加）。',
+    '宽面板下左右并排：左侧是该请求实际发送的 Cookie，右侧是此刻存储中的 Cookie（窄面板下自动改为上下堆叠）。状态：一致 / 已变更（请求后被覆盖）/ 应发未发（被 SameSite、Secure、Path 或分区挡下，在右侧以琥珀色标出）/ 已不存在（请求后被删或由规则追加）。',
   'devtools.cookiesSectionCollapse': '折叠该区块',
   'devtools.cookiesSectionExpand': '展开该区块',
   'devtools.cookiesReconcileTitle': '该请求发送的 Cookie（{count} 条）',

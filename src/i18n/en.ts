@@ -566,7 +566,7 @@ export const en = {
   'devtools.viewCookies': 'Cookie Check',
   'devtools.cookiesHelpLabel': 'About cookie check',
   'devtools.cookiesHelpHint':
-    'Left: cookies the request actually sent (snapshot). Right: cookies stored now. Status: Match / Changed (overwritten after the request) / Expected but missing (blocked by SameSite, Secure, Path, or partition) / No longer stored (deleted or added after the request).',
+    'On wide panels the sections sit side by side: left, the cookies this request actually sent; right, the cookies currently in storage (narrow panels stack them instead). Status: Match / Changed (overwritten after the request) / Expected but missing (blocked by SameSite, Secure, Path, or partition; highlighted amber on the right) / No longer stored (deleted or added after the request).',
   'devtools.cookiesSectionCollapse': 'Collapse section',
   'devtools.cookiesSectionExpand': 'Expand section',
   'devtools.cookiesReconcileTitle': 'Cookies sent by this request ({count})',

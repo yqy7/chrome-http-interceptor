@@ -44,6 +44,7 @@ import {
   reconcileRequestCookies,
 } from '@/core/cookies/reconcile';
 import { normalizePartitionTopLevelSite } from '@/core/cookies/serialize';
+import { resolveCookieLayout } from '@/core/devtools/cookieLayout';
 import {
   COOKIE_SECTIONS_STORAGE_KEY,
   DEFAULT_COOKIE_SECTION_STATE,
@@ -137,6 +138,14 @@ function cookieKey(cookie: DisplayCookie): string {
   return `${cookie.storeId}::${cookie.domain}::${cookie.path}::${cookie.name}::${
     cookie.partitionKey?.topLevelSite ?? ''
   }`;
+}
+
+function cookieMatchesQuery(cookie: DisplayCookie, query: string): boolean {
+  return (
+    cookie.name.toLowerCase().includes(query) ||
+    cookie.value.toLowerCase().includes(query) ||
+    cookie.domain.toLowerCase().includes(query)
+  );
 }
 
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -297,6 +306,16 @@ export function CookiesView({
 
   const requestSectionExpanded = sectionState.request;
   const pageSectionExpanded = sectionState.page;
+
+  // In the wide, side-by-side layout both sections are always expanded, so the
+  // header click must not collapse them (the chevron is hidden there too).
+  const toggleSectionUnlessSideBySide = useCallback(
+    (section: CookieSectionId) => {
+      if (resolveCookieLayout(window.innerWidth) === 'side-by-side') return;
+      toggleSection(section);
+    },
+    [toggleSection],
+  );
 
   const showFeedback = useCallback((message: string, ok = true) => {
     setFeedback({ message, ok });
@@ -489,16 +508,50 @@ export function CookiesView({
     });
   }, [pageUrl, requestCookies, requestTarget, selectedRequest, sentCookies]);
 
+  // Only cookies that were actually sent belong to the left column; stored-only
+  // (missing) entries are surfaced in the right column instead.
+  const sentReconciled = useMemo(
+    () => reconciled.filter((entry) => entry.sent !== null),
+    [reconciled],
+  );
+
+  // Index "stored but not sent" cookies so the page-cookie table can highlight
+  // and explain them in place, by cookie identity.
+  const missingByKey = useMemo(() => {
+    const byKey = new Map<string, ReconciledCookie>();
+    for (const entry of reconciled) {
+      if (entry.status === 'missing' && entry.stored) {
+        byKey.set(cookieKey(entry.stored), entry);
+      }
+    }
+    return byKey;
+  }, [reconciled]);
+
   const filteredPageCookies = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return pageCookies;
-    return pageCookies.filter(
-      (cookie) =>
-        cookie.name.toLowerCase().includes(q) ||
-        cookie.value.toLowerCase().includes(q) ||
-        cookie.domain.toLowerCase().includes(q),
-    );
+    return pageCookies.filter((cookie) => cookieMatchesQuery(cookie, q));
   }, [pageCookies, query]);
+
+  // Right-column rows: the page's cookies plus any "missing" stored cookie that
+  // belongs to the request scope but is absent from the page list (for example
+  // a path-specific request cookie). Those extras are highlighted like the rest.
+  const rightCookieRows = useMemo(() => {
+    if (missingByKey.size === 0) return filteredPageCookies;
+    const q = query.trim().toLowerCase();
+    const pageKeys = new Set(pageCookies.map(cookieKey));
+    const extras: DisplayCookie[] = [];
+    for (const entry of missingByKey.values()) {
+      const stored = entry.stored;
+      if (!stored) continue;
+      if (pageKeys.has(cookieKey(stored))) continue;
+      if (q && !cookieMatchesQuery(stored, q)) continue;
+      extras.push(stored);
+    }
+    return extras.length === 0
+      ? filteredPageCookies
+      : [...filteredPageCookies, ...extras];
+  }, [filteredPageCookies, missingByKey, pageCookies, query]);
 
   const reloadRequest = useCallback(() => {
     setRequestReloadKey((value) => value + 1);
@@ -579,12 +632,17 @@ export function CookiesView({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* Request reconciliation */}
-        <section className="border-b border-slate-200 dark:border-[#3c4043]">
+      {/*
+        Wide panels lay the two sections out side by side (each column scrolls
+        on its own); narrow panels fall back to the original stacked layout and
+        keep the collapse controls.
+      */}
+      <div className="min-h-0 flex-1 overflow-y-auto min-[700px]:grid min-[700px]:grid-cols-2 min-[700px]:grid-rows-1 min-[700px]:overflow-hidden min-[700px]:divide-x min-[700px]:divide-slate-200 dark:min-[700px]:divide-[#3c4043]">
+        {/* Request-sent cookies (left column on wide panels) */}
+        <section className="min-w-0 border-b border-slate-200 dark:border-[#3c4043] min-[700px]:min-h-0 min-[700px]:overflow-y-auto min-[700px]:border-b-0">
           <div
-            onClick={() => toggleSection('request')}
-            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-slate-50/60 px-4 py-2 dark:bg-[#292a2d]/60"
+            onClick={() => toggleSectionUnlessSideBySide('request')}
+            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 dark:bg-[#292a2d] min-[700px]:sticky min-[700px]:top-0 min-[700px]:z-10 min-[700px]:cursor-default"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-1">
@@ -627,7 +685,7 @@ export function CookiesView({
               </button>
               <button
                 type="button"
-                onClick={() => toggleSection('request')}
+                onClick={() => toggleSectionUnlessSideBySide('request')}
                 aria-expanded={requestSectionExpanded}
                 aria-label={
                   requestSectionExpanded
@@ -639,7 +697,7 @@ export function CookiesView({
                     ? t('devtools.cookiesSectionCollapse')
                     : t('devtools.cookiesSectionExpand')
                 }
-                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed] min-[700px]:hidden"
               >
                 {requestSectionExpanded ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -650,64 +708,64 @@ export function CookiesView({
             </div>
           </div>
 
-          {requestSectionExpanded && (
-            <>
-              {!selectedRequest ? (
-                <CenteredHint>{t('devtools.cookiesSelectRequest')}</CenteredHint>
-              ) : !requestTarget.url ? (
-                <CenteredHint>
-                  {t('devtools.cookiesRequestUnsupported')}
-                </CenteredHint>
-              ) : requestLoading ? (
-                <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
-              ) : requestError ? (
-                <CenteredHint title={t('devtools.cookiesRequestError')}>
-                  <span className="break-all font-mono text-[10px]">
-                    {requestError}
-                  </span>
-                </CenteredHint>
-              ) : (
-                <>
-                  {sentCookies.length === 0 && (
-                    <p className="px-4 pt-3 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
-                      {t('devtools.cookiesNoCookieHeader')}
-                    </p>
-                  )}
-                  {ruleChangedEntries && (
-                    <p className="mx-4 mt-2 rounded border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
-                      {t('devtools.cookiesRuleModifiedBanner', {
-                        count: ruleChangedRuleCount,
-                      })}
-                    </p>
-                  )}
-                  {reconciled.length === 0 ? (
-                    <CenteredHint>
-                      {t('devtools.cookiesRequestEmpty')}
-                    </CenteredHint>
-                  ) : (
-                    <ReconcileTable
-                      t={t}
-                      entries={reconciled}
-                      ruleModifications={ruleModifications}
-                      onOpenRule={onOpenRule}
-                    />
-                  )}
-                </>
-              )}
-            </>
-          )}
+          {/* Forced open on wide panels, where the collapse state is ignored. */}
+          <div
+            className={
+              requestSectionExpanded ? undefined : 'hidden min-[700px]:block'
+            }
+          >
+            {!selectedRequest ? (
+              <CenteredHint>{t('devtools.cookiesSelectRequest')}</CenteredHint>
+            ) : !requestTarget.url ? (
+              <CenteredHint>
+                {t('devtools.cookiesRequestUnsupported')}
+              </CenteredHint>
+            ) : requestLoading ? (
+              <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
+            ) : requestError ? (
+              <CenteredHint title={t('devtools.cookiesRequestError')}>
+                <span className="break-all font-mono text-[10px]">
+                  {requestError}
+                </span>
+              </CenteredHint>
+            ) : (
+              <>
+                {ruleChangedEntries && (
+                  <p className="mx-4 mt-2 rounded border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
+                    {t('devtools.cookiesRuleModifiedBanner', {
+                      count: ruleChangedRuleCount,
+                    })}
+                  </p>
+                )}
+                {sentCookies.length === 0 ? (
+                  <CenteredHint>{t('devtools.cookiesNoCookieHeader')}</CenteredHint>
+                ) : sentReconciled.length === 0 ? (
+                  <CenteredHint>
+                    {t('devtools.cookiesRequestEmpty')}
+                  </CenteredHint>
+                ) : (
+                  <SentCookieTable
+                    t={t}
+                    entries={sentReconciled}
+                    ruleModifications={ruleModifications}
+                    onOpenRule={onOpenRule}
+                  />
+                )}
+              </>
+            )}
+          </div>
         </section>
 
-        {/* Page cookies */}
-        <section>
+        {/* Page cookies (right column on wide panels) */}
+        <section className="min-w-0 min-[700px]:min-h-0 min-[700px]:overflow-y-auto">
           <div
-            onClick={() => toggleSection('page')}
-            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60"
+            onClick={() => toggleSectionUnlessSideBySide('page')}
+            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d] min-[700px]:sticky min-[700px]:top-0 min-[700px]:z-10 min-[700px]:cursor-default"
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                 {t('devtools.cookiesPageTitle', {
-                  count: filteredPageCookies.length,
+                  count: rightCookieRows.length,
                 })}
               </h2>
               <div
@@ -764,7 +822,7 @@ export function CookiesView({
               </button>
               <button
                 type="button"
-                onClick={() => toggleSection('page')}
+                onClick={() => toggleSectionUnlessSideBySide('page')}
                 aria-expanded={pageSectionExpanded}
                 aria-label={
                   pageSectionExpanded
@@ -776,7 +834,7 @@ export function CookiesView({
                     ? t('devtools.cookiesSectionCollapse')
                     : t('devtools.cookiesSectionExpand')
                 }
-                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed] min-[700px]:hidden"
               >
                 {pageSectionExpanded ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -787,41 +845,47 @@ export function CookiesView({
             </div>
           </div>
 
-          {pageSectionExpanded && (
-            <>
-              {pageTarget.reason === 'missing' ? (
-                <CenteredHint title={t('devtools.cookiesMissingUrlTitle')}>
-                  {t('devtools.cookiesMissingUrlDesc')}
-                </CenteredHint>
-              ) : pageTarget.reason === 'unsupported' ? (
-                <CenteredHint title={t('devtools.cookiesUnsupportedTitle')}>
-                  {t('devtools.cookiesUnsupportedDesc')}
-                </CenteredHint>
-              ) : pageLoading ? (
-                <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
-              ) : pageError ? (
-                <CenteredHint title={t('devtools.cookiesLoadError')}>
-                  <span className="break-all font-mono text-[10px]">
-                    {pageError}
-                  </span>
-                </CenteredHint>
-              ) : pageCookies.length === 0 ? (
+          {/* Forced open on wide panels, where the collapse state is ignored. */}
+          <div
+            className={
+              pageSectionExpanded ? undefined : 'hidden min-[700px]:block'
+            }
+          >
+            {pageTarget.reason === 'missing' ? (
+              <CenteredHint title={t('devtools.cookiesMissingUrlTitle')}>
+                {t('devtools.cookiesMissingUrlDesc')}
+              </CenteredHint>
+            ) : pageTarget.reason === 'unsupported' ? (
+              <CenteredHint title={t('devtools.cookiesUnsupportedTitle')}>
+                {t('devtools.cookiesUnsupportedDesc')}
+              </CenteredHint>
+            ) : pageLoading ? (
+              <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
+            ) : pageError ? (
+              <CenteredHint title={t('devtools.cookiesLoadError')}>
+                <span className="break-all font-mono text-[10px]">
+                  {pageError}
+                </span>
+              </CenteredHint>
+            ) : rightCookieRows.length === 0 ? (
+              pageCookies.length === 0 ? (
                 <CenteredHint>{t('devtools.cookiesPageEmpty')}</CenteredHint>
-              ) : filteredPageCookies.length === 0 ? (
+              ) : (
                 <CenteredHint>
                   {t('devtools.cookiesPageEmptySearch')}
                 </CenteredHint>
-              ) : (
-                <PageCookieTable
-                  t={t}
-                  cookies={filteredPageCookies}
-                  onCopy={(value) => void handleCopy(value)}
-                  onEdit={(cookie) => setEditTarget(cookie)}
-                  onDelete={(cookie) => setDeleteTarget(cookie)}
-                />
-              )}
-            </>
-          )}
+              )
+            ) : (
+              <PageCookieTable
+                t={t}
+                cookies={rightCookieRows}
+                missingByKey={missingByKey}
+                onCopy={(value) => void handleCopy(value)}
+                onEdit={(cookie) => setEditTarget(cookie)}
+                onDelete={(cookie) => setDeleteTarget(cookie)}
+              />
+            )}
+          </div>
         </section>
       </div>
 
@@ -850,7 +914,12 @@ export function CookiesView({
   );
 }
 
-function ReconcileTable({
+/**
+ * Left column on wide panels: only the cookies the request actually sent, with
+ * their reconciliation status. Stored-only ("missing") cookies live in the page
+ * cookie table instead so the two sides stay distinct.
+ */
+function SentCookieTable({
   t,
   entries,
   ruleModifications,
@@ -862,139 +931,64 @@ function ReconcileTable({
   onOpenRule: (ruleId: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
-        <thead>
-          <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400 dark:border-[#3c4043] dark:text-[#9aa0a6]">
-            <th className="px-3 py-1.5 font-medium">
-              {t('devtools.cookiesColumnName')}
-            </th>
-            <th className="px-3 py-1.5 font-medium">
-              {t('devtools.cookiesColumnSent')}
-            </th>
-            <th className="px-3 py-1.5 font-medium">
-              {t('devtools.cookiesColumnStored')}
-            </th>
-            <th className="px-3 py-1.5 font-medium">
-              {t('devtools.cookiesColumnScope')}
-            </th>
-            <th className="px-3 py-1.5 font-medium">
-              {t('devtools.cookiesColumnStatus')}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-[#2e3034]">
-          {entries.map((entry, index) => {
-            const ruleModified = entry.sent !== null && ruleModifications.length > 0;
-            const rowKey = `${entry.name}-${entry.status}-${index}`;
-            return (
-              <tr
-                key={rowKey}
-                className={
-                  entry.status === 'missing'
-                    ? 'bg-amber-50/50 dark:bg-amber-500/10'
-                    : undefined
-                }
-              >
-                <td className="max-w-[180px] px-3 py-1.5 align-top">
-                  <span
-                    className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
-                    title={entry.name}
-                  >
-                    {entry.name}
+    <div className="divide-y divide-slate-100 dark:divide-[#2e3034]">
+      {entries.map((entry, index) => {
+        const ruleModified = ruleModifications.length > 0;
+        const rowKey = `${entry.name}-${entry.status}-${index}`;
+        return (
+          <div key={rowKey} className="px-3 py-1.5">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-[0_1_30%]">
+                <span
+                  className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
+                  title={entry.name}
+                >
+                  {entry.name}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <ValueCell
+                  value={entry.sentValue}
+                  empty={t('devtools.cookiesStatusMissing')}
+                />
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                <span
+                  className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusBadgeClass(
+                    entry.status,
+                  )}`}
+                >
+                  {t(STATUS_KEYS[entry.status])}
+                </span>
+                {ruleModified && (
+                  <span className="inline-flex items-center rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
+                    {t('devtools.cookiesStatusRuleModified')}
                   </span>
-                  {entry.stored && (
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 dark:text-[#9aa0a6]">
-                      <span className="truncate font-mono" title={entry.stored.domain}>
-                        {entry.stored.domain}
-                        {entry.stored.path}
-                      </span>
-                      {entry.stored.partitionKey && (
-                        <span
-                          className="rounded bg-violet-100 px-1 py-0.5 font-medium text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
-                          title={entry.stored.partitionKey.topLevelSite}
-                        >
-                          {t('cookie.partitionBadge')}:{' '}
-                          {partitionHostLabel(entry.stored.partitionKey)}
-                        </span>
-                      )}
+                )}
+              </div>
+            </div>
+            {ruleModified && (
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                {ruleModifications.map((modification) => (
+                  <button
+                    key={`${modification.ruleId}-${modification.action}`}
+                    type="button"
+                    onClick={() => onOpenRule(modification.ruleId)}
+                    title={t('devtools.cookiesEditRule')}
+                    className="inline-flex max-w-[220px] items-center gap-0.5 rounded border border-violet-200 bg-white px-1 py-0.5 text-[10px] text-violet-700 hover:bg-violet-50 dark:border-violet-500/30 dark:bg-[#202124] dark:text-violet-300 dark:hover:bg-violet-500/20"
+                  >
+                    <span className="truncate">{modification.ruleName}</span>
+                    <span className="shrink-0 text-[9px] opacity-70">
+                      {modification.action}
                     </span>
-                  )}
-                </td>
-                <td className="max-w-[200px] px-3 py-1.5 align-top">
-                  <ValueCell
-                    value={entry.sentValue}
-                    empty={t('devtools.cookiesStatusMissing')}
-                  />
-                </td>
-                <td className="max-w-[200px] px-3 py-1.5 align-top">
-                  <ValueCell
-                    value={entry.storedValue}
-                    empty={t('devtools.cookiesStatusExtra')}
-                  />
-                </td>
-                <td className="max-w-[180px] px-3 py-1.5 align-top font-mono text-[10px] text-slate-500 dark:text-[#9aa0a6]">
-                  {entry.stored ? (
-                    <span className="break-all">
-                      {entry.stored.domain}
-                      {entry.stored.path}
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 dark:text-[#9aa0a6]">—</span>
-                  )}
-                </td>
-                <td className="px-3 py-1.5 align-top">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${statusBadgeClass(
-                        entry.status,
-                      )}`}
-                    >
-                      {t(STATUS_KEYS[entry.status])}
-                    </span>
-                    {ruleModified && (
-                      <span className="inline-flex items-center rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
-                        {t('devtools.cookiesStatusRuleModified')}
-                      </span>
-                    )}
-                  </div>
-                  {entry.reasons.length > 0 && (
-                    <ul className="mt-1 space-y-0.5">
-                      {entry.reasons.map((reason) => (
-                        <li
-                          key={reason}
-                          className="text-[10px] text-amber-700 dark:text-amber-300"
-                        >
-                          · {t(REASON_KEYS[reason])}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {ruleModified && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                      {ruleModifications.map((modification) => (
-                        <button
-                          key={`${modification.ruleId}-${modification.action}`}
-                          type="button"
-                          onClick={() => onOpenRule(modification.ruleId)}
-                          title={t('devtools.cookiesEditRule')}
-                          className="inline-flex max-w-[220px] items-center gap-0.5 rounded border border-violet-200 bg-white px-1 py-0.5 text-[10px] text-violet-700 hover:bg-violet-50 dark:border-violet-500/30 dark:bg-[#202124] dark:text-violet-300 dark:hover:bg-violet-500/20"
-                        >
-                          <span className="truncate">{modification.ruleName}</span>
-                          <span className="shrink-0 text-[9px] opacity-70">
-                            {modification.action}
-                          </span>
-                          <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1026,12 +1020,15 @@ function ValueCell({
 function PageCookieTable({
   t,
   cookies,
+  missingByKey,
   onCopy,
   onEdit,
   onDelete,
 }: {
   t: Translate;
   cookies: DisplayCookie[];
+  /** "Stored but not sent" entries by cookie identity, highlighted amber. */
+  missingByKey: ReadonlyMap<string, ReconciledCookie>;
   onCopy: (value: string) => void;
   onEdit: (cookie: DisplayCookie) => void;
   onDelete: (cookie: DisplayCookie) => void;
@@ -1062,86 +1059,111 @@ function PageCookieTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-[#2e3034]">
-          {cookies.map((cookie) => (
-            <tr
-              key={cookieKey(cookie)}
-              className="hover:bg-slate-50 dark:hover:bg-[#292a2d]"
-            >
-              <td className="max-w-[180px] px-3 py-1.5 align-top">
-                <span
-                  className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
-                  title={cookie.name}
-                >
-                  {cookie.name}
-                </span>
-                {cookie.partitionKey && (
+          {cookies.map((cookie) => {
+            const identity = cookieKey(cookie);
+            const missing = missingByKey.get(identity);
+            return (
+              <tr
+                key={identity}
+                className={
+                  missing
+                    ? 'bg-amber-50/60 dark:bg-amber-500/10'
+                    : 'hover:bg-slate-50 dark:hover:bg-[#292a2d]'
+                }
+              >
+                <td className="max-w-[180px] px-3 py-1.5 align-top">
                   <span
-                    className="mt-0.5 inline-block max-w-[160px] truncate rounded bg-violet-100 px-1 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
-                    title={cookie.partitionKey.topLevelSite}
+                    className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
+                    title={cookie.name}
                   >
-                    {t('cookie.partitionBadge')}:{' '}
-                    {partitionHostLabel(cookie.partitionKey)}
+                    {cookie.name}
                   </span>
-                )}
-              </td>
-              <td className="max-w-[220px] px-3 py-1.5 align-top">
-                <span
-                  className="block break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
-                  title={cookie.value}
-                >
-                  {truncateCookieValue(cookie.value, 100) || ' '}
-                </span>
-              </td>
-              <td className="max-w-[180px] px-3 py-1.5 align-top font-mono text-[10px] text-slate-500 dark:text-[#9aa0a6]">
-                <span className="block truncate" title={`${cookie.domain}${cookie.path}`}>
-                  {cookie.domain}
-                  {cookie.path}
-                </span>
-              </td>
-              <td className="px-3 py-1.5 align-top text-[10px] text-slate-500 dark:text-[#9aa0a6]">
-                <span className="font-mono">
-                  {formatExpiry(cookie, t('cookie.session'))}
-                </span>
-              </td>
-              <td className="px-3 py-1.5 align-top">
-                <div className="flex max-w-[220px] flex-wrap items-center gap-1">
-                  {cookie.httpOnly && <Badge>{t('cookie.httpOnly')}</Badge>}
-                  {cookie.secure && <Badge>{t('cookie.secure')}</Badge>}
                   {cookie.partitionKey && (
-                    <Badge>{t('cookie.partitionBadge')}</Badge>
+                    <span
+                      className="mt-0.5 inline-block max-w-[160px] truncate rounded bg-violet-100 px-1 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+                      title={cookie.partitionKey.topLevelSite}
+                    >
+                      {t('cookie.partitionBadge')}:{' '}
+                      {partitionHostLabel(cookie.partitionKey)}
+                    </span>
                   )}
-                  <Badge>
-                    {t('cookie.sameSiteBadge', {
-                      value: sameSiteLabel(cookie.sameSite, t),
-                    })}
-                  </Badge>
-                </div>
-              </td>
-              <td className="px-3 py-1.5 align-top">
-                <div className="flex items-center justify-end gap-0.5">
-                  <IconButton
-                    label={t('devtools.cookiesAriaCopy')}
-                    onClick={() => onCopy(cookie.value)}
+                  {missing && (
+                    <span className="mt-0.5 inline-block rounded border border-amber-300 bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-300">
+                      {t('devtools.cookiesStatusMissing')}
+                    </span>
+                  )}
+                </td>
+                <td className="max-w-[220px] px-3 py-1.5 align-top">
+                  <span
+                    className="block break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
+                    title={cookie.value}
                   >
-                    <Copy className="h-3.5 w-3.5" />
-                  </IconButton>
-                  <IconButton
-                    label={t('devtools.cookiesAriaEdit')}
-                    onClick={() => onEdit(cookie)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </IconButton>
-                  <IconButton
-                    label={t('devtools.cookiesAriaDelete')}
-                    danger
-                    onClick={() => onDelete(cookie)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </IconButton>
-                </div>
-              </td>
-            </tr>
-          ))}
+                    {truncateCookieValue(cookie.value, 100) || ' '}
+                  </span>
+                  {missing && missing.reasons.length > 0 && (
+                    <ul className="mt-1 space-y-0.5">
+                      {missing.reasons.map((reason) => (
+                        <li
+                          key={reason}
+                          className="text-[10px] text-amber-700 dark:text-amber-300"
+                        >
+                          · {t(REASON_KEYS[reason])}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+                <td className="max-w-[180px] px-3 py-1.5 align-top font-mono text-[10px] text-slate-500 dark:text-[#9aa0a6]">
+                  <span className="block truncate" title={`${cookie.domain}${cookie.path}`}>
+                    {cookie.domain}
+                    {cookie.path}
+                  </span>
+                </td>
+                <td className="px-3 py-1.5 align-top text-[10px] text-slate-500 dark:text-[#9aa0a6]">
+                  <span className="font-mono">
+                    {formatExpiry(cookie, t('cookie.session'))}
+                  </span>
+                </td>
+                <td className="px-3 py-1.5 align-top">
+                  <div className="flex max-w-[220px] flex-wrap items-center gap-1">
+                    {cookie.httpOnly && <Badge>{t('cookie.httpOnly')}</Badge>}
+                    {cookie.secure && <Badge>{t('cookie.secure')}</Badge>}
+                    {cookie.partitionKey && (
+                      <Badge>{t('cookie.partitionBadge')}</Badge>
+                    )}
+                    <Badge>
+                      {t('cookie.sameSiteBadge', {
+                        value: sameSiteLabel(cookie.sameSite, t),
+                      })}
+                    </Badge>
+                  </div>
+                </td>
+                <td className="px-3 py-1.5 align-top">
+                  <div className="flex items-center justify-end gap-0.5">
+                    <IconButton
+                      label={t('devtools.cookiesAriaCopy')}
+                      onClick={() => onCopy(cookie.value)}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={t('devtools.cookiesAriaEdit')}
+                      onClick={() => onEdit(cookie)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={t('devtools.cookiesAriaDelete')}
+                      danger
+                      onClick={() => onDelete(cookie)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
