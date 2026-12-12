@@ -6,6 +6,7 @@ export const zhCN: I18nDictionary = {
   'app.workbenchTitle': 'HTTP 拦截器 — 工作台',
   'app.loading': '加载中...',
   'app.workbenchLoading': '正在加载 HTTP 拦截器工作台...',
+  'app.githubRepo': 'GitHub 仓库',
 
   // Locale Switcher
   'locale.label': '语言',

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
+import { GitHubLink } from '@/components/GitHubLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { exportConfigJson, importConfigJson } from '@/core/storage';
@@ -136,12 +137,15 @@ export function RuleSidebar({
 
         <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
           <span className="text-[11px] text-slate-500">{t('locale.label')}</span>
-          <LocaleSwitcher
-            compact
-            value={locale}
-            onChange={onChangeLocale}
-            t={t}
-          />
+          <div className="flex items-center gap-1.5">
+            <GitHubLink t={t} />
+            <LocaleSwitcher
+              compact
+              value={locale}
+              onChange={onChangeLocale}
+              t={t}
+            />
+          </div>
         </div>
 
         {/* View Switcher */}

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
+import { GitHubLink } from '@/components/GitHubLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
@@ -64,7 +65,8 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <GitHubLink t={t} />
           <LocaleSwitcher
             compact
             value={locale}

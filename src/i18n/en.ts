@@ -4,6 +4,7 @@ export const en = {
   'app.workbenchTitle': 'HTTP Interceptor — Workbench',
   'app.loading': 'Loading...',
   'app.workbenchLoading': 'Loading HTTP Interceptor Workbench...',
+  'app.githubRepo': 'GitHub Repository',
 
   // Locale Switcher
   'locale.label': 'Language',
