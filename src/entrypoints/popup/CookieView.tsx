@@ -645,14 +645,14 @@ function CookieFormDialog({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !saving) {
         event.preventDefault();
         onClose();
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const update = <K extends keyof CookieDraft>(
     key: K,
