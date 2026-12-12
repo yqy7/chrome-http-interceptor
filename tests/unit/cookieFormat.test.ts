@@ -21,6 +21,7 @@ function makeCookie(overrides: Partial<DisplayCookie> = {}): DisplayCookie {
     sameSite: 'lax',
     hostOnly: false,
     storeId: '0',
+    partitionKey: null,
     ...overrides,
   };
 }

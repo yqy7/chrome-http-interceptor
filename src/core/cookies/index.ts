@@ -11,6 +11,12 @@ export type CookieSameSite =
   | 'lax'
   | 'strict';
 
+/** Partition key of a CHIPS cookie. `topLevelSite` is a schemeful site URL. */
+export interface DisplayCookiePartitionKey {
+  topLevelSite: string;
+  hasCrossSiteAncestor?: boolean;
+}
+
 export interface DisplayCookie {
   name: string;
   value: string;
@@ -23,6 +29,7 @@ export interface DisplayCookie {
   sameSite: CookieSameSite;
   hostOnly: boolean;
   storeId: string;
+  partitionKey: DisplayCookiePartitionKey | null;
 }
 
 /** Fields the cookie form can edit. Missing fields keep the original value. */
@@ -35,6 +42,8 @@ export interface CookiePatch {
   httpOnly?: boolean;
   secure?: boolean;
   sameSite?: CookieSameSite;
+  /** `null` removes the partition; `undefined` keeps the original partition. */
+  partitionKey?: DisplayCookiePartitionKey | null;
 }
 
 export type CookieUrlFailure = 'missing' | 'unsupported';
@@ -60,6 +69,18 @@ export interface CookieScope {
   domain?: string;
   path?: string;
   secure?: boolean;
+  partitionKey?: DisplayCookiePartitionKey | null;
+}
+
+export interface CookieRemovalFailure {
+  cookie: DisplayCookie;
+  error: string;
+}
+
+export interface CookieBulkRemoveResult {
+  removed: number;
+  failed: number;
+  failures: CookieRemovalFailure[];
 }
 
 const SUPPORTED_PROTOCOLS = new Set(['http:', 'https:']);
@@ -89,6 +110,32 @@ export function getCookieUrl(
   return { url: parsed.href, reason: null };
 }
 
+export function toDisplayPartitionKey(
+  partitionKey: chrome.cookies.CookiePartitionKey | undefined,
+): DisplayCookiePartitionKey | null {
+  const topLevelSite = partitionKey?.topLevelSite?.trim();
+  if (!topLevelSite) return null;
+  const displayed: DisplayCookiePartitionKey = { topLevelSite };
+  if (partitionKey?.hasCrossSiteAncestor !== undefined) {
+    displayed.hasCrossSiteAncestor = partitionKey.hasCrossSiteAncestor;
+  }
+  return displayed;
+}
+
+/** Converts a display partition key into the shape `chrome.cookies` expects. */
+export function toChromePartitionKey(
+  partitionKey: DisplayCookiePartitionKey | null | undefined,
+): chrome.cookies.CookiePartitionKey | null {
+  if (!partitionKey) return null;
+  const details: chrome.cookies.CookiePartitionKey = {
+    topLevelSite: partitionKey.topLevelSite,
+  };
+  if (partitionKey.hasCrossSiteAncestor !== undefined) {
+    details.hasCrossSiteAncestor = partitionKey.hasCrossSiteAncestor;
+  }
+  return details;
+}
+
 export function toDisplayCookie(
   cookie: chrome.cookies.Cookie,
 ): DisplayCookie {
@@ -104,6 +151,7 @@ export function toDisplayCookie(
     sameSite: cookie.sameSite ?? 'unspecified',
     hostOnly: cookie.hostOnly,
     storeId: cookie.storeId,
+    partitionKey: toDisplayPartitionKey(cookie.partitionKey),
   };
 }
 
@@ -160,6 +208,18 @@ export async function saveCookie(
   const httpOnly = patch.httpOnly ?? original?.httpOnly ?? false;
   const secure = patch.secure ?? original?.secure ?? false;
   const sameSite = patch.sameSite ?? original?.sameSite ?? 'unspecified';
+  const partitionKey =
+    patch.partitionKey !== undefined
+      ? patch.partitionKey
+      : original?.partitionKey ?? null;
+
+  // Chrome only accepts partitioned cookies that are also Secure.
+  if (partitionKey && !secure) {
+    return {
+      ok: false,
+      error: 'Partitioned cookies require the Secure attribute.',
+    };
+  }
 
   const details: chrome.cookies.SetDetails = {
     url: resolveCookieSetUrl(url, domain, path, secure),
@@ -170,6 +230,11 @@ export async function saveCookie(
     secure,
     sameSite,
   };
+
+  const chromePartitionKey = toChromePartitionKey(partitionKey);
+  if (chromePartitionKey) {
+    details.partitionKey = chromePartitionKey;
+  }
 
   // Omitting `domain` keeps a host-only cookie host-only. Only send it when the
   // cookie is a domain cookie or the user explicitly changed the domain.
@@ -190,10 +255,16 @@ export async function saveCookie(
   try {
     const saved = await chrome.cookies.set(details);
     const renamed = original !== null && name !== original.name;
+    // A partitioned cookie is a distinct cookie from its unpartitioned twin:
+    // changing (or removing) the partition leaves the old entry behind.
+    const partitionChanged =
+      original !== null &&
+      (original.partitionKey?.topLevelSite ?? null) !==
+        (partitionKey?.topLevelSite ?? null);
 
-    if (renamed && original) {
-      // The renamed cookie already exists; drop the old name afterwards. If
-      // removal fails we keep the duplicate instead of losing the new value.
+    if (original && (renamed || partitionChanged)) {
+      // The new cookie already exists; drop the old one afterwards. If removal
+      // fails we keep the duplicate instead of losing the new value.
       const removeDetails: chrome.cookies.CookieDetails = {
         url: buildCookieScopeUrl(
           original.domain,
@@ -203,6 +274,12 @@ export async function saveCookie(
         name: original.name,
       };
       if (original.storeId) removeDetails.storeId = original.storeId;
+      const originalPartition = toChromePartitionKey(original.partitionKey);
+      if (originalPartition?.topLevelSite) {
+        removeDetails.partitionKey = {
+          topLevelSite: originalPartition.topLevelSite,
+        };
+      }
       try {
         await chrome.cookies.remove(removeDetails);
       } catch {
@@ -232,6 +309,10 @@ export async function removeCookie(
 
   const details: chrome.cookies.CookieDetails = { url: targetUrl, name };
   if (storeId) details.storeId = storeId;
+  // `remove` identifies partitioned cookies by the top-level site only.
+  if (scope?.partitionKey?.topLevelSite) {
+    details.partitionKey = { topLevelSite: scope.partitionKey.topLevelSite };
+  }
 
   try {
     const removed = await chrome.cookies.remove(details);
@@ -242,6 +323,40 @@ export async function removeCookie(
   } catch (error) {
     return { ok: false, error: toErrorMessage(error) };
   }
+}
+
+/**
+ * Removes cookies one by one, carrying each cookie's own domain / path /
+ * partition key, and aggregates the outcome instead of aborting on the first
+ * failure. Returns counts plus per-cookie failure reasons for the UI.
+ */
+export async function removeCookies(
+  cookies: ReadonlyArray<DisplayCookie>,
+  url: string,
+): Promise<CookieBulkRemoveResult> {
+  const failures: CookieRemovalFailure[] = [];
+  let removed = 0;
+
+  for (const cookie of cookies) {
+    const result = await removeCookie(
+      url,
+      cookie.name,
+      cookie.storeId || undefined,
+      {
+        domain: cookie.domain,
+        path: cookie.path,
+        secure: cookie.secure,
+        partitionKey: cookie.partitionKey,
+      },
+    );
+    if (result.ok) {
+      removed += 1;
+    } else {
+      failures.push({ cookie, error: result.error });
+    }
+  }
+
+  return { removed, failed: failures.length, failures };
 }
 
 export function isValidCookieDomain(domain: string): boolean {
@@ -274,6 +389,14 @@ export function normalizeCookiePath(path: string): string {
 
 export function normalizeCookieDomain(domain: string): string {
   return domain.trim().replace(/^\./, '').toLowerCase();
+}
+
+/**
+ * Normalizes a domain coming from an import file: case-insensitive, no
+ * trailing dots, while keeping the leading dot that marks a domain cookie.
+ */
+export function normalizeImportDomain(domain: string): string {
+  return domain.trim().toLowerCase().replace(/\.+$/, '');
 }
 
 /**

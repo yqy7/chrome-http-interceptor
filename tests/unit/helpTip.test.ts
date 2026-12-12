@@ -78,6 +78,7 @@ describe('cookie field hint map', () => {
       'domain',
       'expires',
       'httpOnly',
+      'partitionSite',
       'path',
       'sameSite',
       'secure',

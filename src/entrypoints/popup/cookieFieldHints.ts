@@ -29,6 +29,10 @@ export const COOKIE_FIELD_HINTS = {
     labelKey: 'cookie.fieldSameSite',
     hintKey: 'cookie.hintSameSite',
   },
+  partitionSite: {
+    labelKey: 'cookie.fieldPartitionSite',
+    hintKey: 'cookie.hintPartitionSite',
+  },
 } as const satisfies Record<
   string,
   { labelKey: I18nKey; hintKey: I18nKey }
