@@ -30,6 +30,11 @@
 
 ![拦截日志与诊断视图](./docs/screenshots/zh/intercept-logs.png)
 
+### DevTools 网络监听面板（`HTTP Interceptor`）
+在 Chrome DevTools 中实时捕获页面 HTTP/HTTPS 请求（自动适配 Chrome 浅色/深色主题），直观展示已命中规则标记；可在任意请求头、响应头、Query 参数、请求体或响应体旁一键点击**修改 / 移除 / 重定向 / Mock / 创建规则**，自动跳转至 Options 工作台并预填新建规则草稿。
+
+![DevTools 网络监听面板](./docs/screenshots/zh/devtools-network.png)
+
 ## 功能特性
 
 - **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
@@ -48,6 +53,13 @@
 - **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
 - **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
 - **兼容严格 CSP**：声明式规则与自定义脚本均不向目标页面注入内联 `<script>` 或执行 `eval`；自定义脚本在 Chrome 隔离沙箱页（`origin: "null"`）中运行，完全不受目标网页严格 CSP 限制（注：同步 XHR `async=false` 无法异步等待沙箱，将安全跳过并记录警告日志）。
+
+## DevTools 网络监听面板
+
+1. **打开方式**：在任意网页按 `F12`（macOS 为 `Cmd+Option+I`）打开 Chrome 开发者工具，切换到 **`HTTP Interceptor`** 面板即可使用。
+2. **监听与筛选控制**：支持**录制中 / 已暂停**切换、**清空**列表、**保留日志（Preserve log）**（页面刷新/跳转时不清空）、按 URL / 方法 / 状态码实时过滤、按资源类型胶囊筛选（`全部` / `Fetch/XHR` / `文档` / `JS` / `CSS` / `图片` / `其他`），并在请求列表与详情中直观高亮已命中的拦截规则。
+3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 重定向 / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数、Body 旁的**修改 / 移除 / 在规则中修改**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。
+4. **浅色 / 深色主题适配**：默认自动跟随 Chrome DevTools 当前主题（`chrome.devtools.panels.themeName`，并支持系统 `prefers-color-scheme` 兜底），同时在面板顶栏提供快捷切换器（`跟随 DevTools` / `浅色` / `深色`）。
 
 ## 技术架构
 

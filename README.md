@@ -30,6 +30,11 @@ Inspect recent `fetch` / `XHR` interceptions and browser-restricted diagnosticsâ
 
 ![Intercept Logs & Diagnostics](./docs/screenshots/en/intercept-logs.png)
 
+### DevTools Network Monitor (`HTTP Interceptor`)
+Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrome's Light/Dark theme automatically), see matched interception rules at a glance, and click **Edit / Remove / Redirect / Mock / Create Rule** on any header, query param, payload, or response to jump to the Workbench with a prefilled unsaved rule draft.
+
+![DevTools Network Monitor](./docs/screenshots/en/devtools-network.png)
+
 ## Features
 
 - **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.
@@ -48,6 +53,13 @@ Inspect recent `fetch` / `XHR` interceptions and browser-restricted diagnosticsâ
 - **Bilingual i18n (`zh-CN` / `en`)**: Built-in Simplified Chinese and English UI with automatic browser language detection (`auto`) and instant switching in both Popup and Workbench, plus native Chrome `_locales` metadata (`__MSG_extName__`, `__MSG_extDescription__`, `__MSG_actionTitle__`).
 - **Custom JS Scripts (Offscreen + Sandboxed Iframe)**: Execute `async/await` `onRequest` and `onResponse` JavaScript hooks inside an isolated MV3 sandboxed iframe (`sandbox.html`) hosted by an Offscreen document (`offscreen.html`), with configurable **Priority** (higher runs first across matched rules), **Execution Order** (`before-declarative` or `after-declarative`), timeout protection, `console` capture, dynamic short-circuit mocking, and a built-in dry-run tester in the Workbench.
 - **Strict CSP Compatible**: Declarative rules run natively, while custom JS executes in Chrome's dedicated extension `sandbox` page (`origin: "null"`) rather than page DOM `<script>` injection, preserving compatibility with strict page CSPs.
+
+## DevTools Network Monitor
+
+1. **Open**: Press `F12` (or `Cmd+Option+I` on macOS) to open Chrome DevTools and switch to the **`HTTP Interceptor`** panel.
+2. **Monitor Controls**: Toggle **Recording / Paused**, **Clear** captured requests, enable **Preserve log** across page navigations, filter by URL / method / status code or resource type (`All`, `Fetch/XHR`, `Doc`, `JS`, `CSS`, `Img`, `Other`), and spot **Matched Rules** badges directly in the request list.
+3. **One-Click Prefilled Rule Workflow**: Select any request to inspect **Headers**, **Payload** (Query Params & Request Body), and **Response** (lazy-loaded via `getContent`). Click **Create Rule**, **Redirect**, **Mock Response**, **Edit Status**, or the per-row **Edit / Remove** buttons next to any header, query parameter, or body â€” the extension opens the Options Workbench (`options.html`) in an unsaved new-rule draft prefilled with the URL pattern, HTTP method, resource type, and target modification so you can review and save it with one click.
+4. **Theme Adaptation**: Automatically follows Chrome DevTools' Light or Dark theme (`chrome.devtools.panels.themeName`, with `prefers-color-scheme` fallback) and includes a compact top-bar switcher (`Auto (DevTools)` / `Light` / `Dark`).
 
 ## Architecture
 
