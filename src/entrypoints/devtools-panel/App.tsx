@@ -28,6 +28,7 @@ import { CodeEditor } from '@/components/CodeEditor';
 import { detectJsonOrTextLanguage } from '@/components/codeEditorUtils';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { FieldCopyButton } from './FieldCopyButton';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useI18n } from '@/i18n/useI18n';
@@ -328,21 +329,29 @@ export function App() {
   }, []);
 
   const copyTextWithFeedback = useCallback(
-    async (key: string, text: string) => {
+    async (key: string, text: string): Promise<boolean> => {
       try {
         await navigator.clipboard.writeText(text);
         showFeedback(key, t('devtools.copied'));
+        return true;
       } catch {
         // Fallback textarea copy inside DevTools panel
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showFeedback(key, t('devtools.copied'));
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (!copied) throw new Error('Copy command was rejected');
+          showFeedback(key, t('devtools.copied'));
+          return true;
+        } catch {
+          showFeedback(key, t('devtools.copyFailed'));
+          return false;
+        }
       }
     },
     [showFeedback, t],
@@ -1295,6 +1304,14 @@ export function App() {
                                 </span>
                               </div>
                               <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
+                                <FieldCopyButton
+                                  name={h.name}
+                                  value={h.value}
+                                  t={t}
+                                  onCopy={(text) =>
+                                    copyTextWithFeedback('field-copy', text)
+                                  }
+                                />
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1355,6 +1372,14 @@ export function App() {
                                 </span>
                               </div>
                               <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
+                                <FieldCopyButton
+                                  name={h.name}
+                                  value={h.value}
+                                  t={t}
+                                  onCopy={(text) =>
+                                    copyTextWithFeedback('field-copy', text)
+                                  }
+                                />
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1418,6 +1443,14 @@ export function App() {
                                 </span>
                               </div>
                               <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
+                                <FieldCopyButton
+                                  name={qp.key}
+                                  value={qp.value}
+                                  t={t}
+                                  onCopy={(text) =>
+                                    copyTextWithFeedback('field-copy', text)
+                                  }
+                                />
                                 <button
                                   type="button"
                                   onClick={() =>
