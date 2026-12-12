@@ -1,21 +1,21 @@
 import type { InterceptRule } from '@/types/rule';
 import {
-  createDeleteConfirmState as createSharedDeleteConfirmState,
-  deleteConfirmReducer as sharedDeleteConfirmReducer,
-  type DeleteConfirmAction,
-  type DeleteConfirmState,
-} from '@/core/rules/deleteConfirm';
+  createPendingConfirmState,
+  pendingConfirmReducer,
+  type PendingConfirmAction,
+  type PendingConfirmState,
+} from '@/core/confirm/pendingConfirm';
 
-export type PopupDeleteConfirmState = DeleteConfirmState<InterceptRule>;
-export type PopupDeleteConfirmAction = DeleteConfirmAction<InterceptRule>;
+export type PopupDeleteConfirmState = PendingConfirmState<InterceptRule>;
+export type PopupDeleteConfirmAction = PendingConfirmAction<InterceptRule>;
 
 export function createDeleteConfirmState(): PopupDeleteConfirmState {
-  return createSharedDeleteConfirmState<InterceptRule>();
+  return createPendingConfirmState<InterceptRule>();
 }
 
 export function deleteConfirmReducer(
   state: PopupDeleteConfirmState,
   action: PopupDeleteConfirmAction,
 ): PopupDeleteConfirmState {
-  return sharedDeleteConfirmReducer(state, action);
+  return pendingConfirmReducer(state, action);
 }

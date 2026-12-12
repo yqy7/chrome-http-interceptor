@@ -1,15 +1,15 @@
 import {
-  createDeleteConfirmState,
-  deleteConfirmReducer,
-  type DeleteConfirmAction,
-  type DeleteConfirmState,
-} from '@/core/rules/deleteConfirm';
+  createPendingConfirmState,
+  pendingConfirmReducer,
+  type PendingConfirmAction,
+  type PendingConfirmState,
+} from '@/core/confirm/pendingConfirm';
 
-export type OptionsDeleteConfirmState = DeleteConfirmState<string>;
-export type OptionsDeleteConfirmAction = DeleteConfirmAction<string>;
+export type OptionsDeleteConfirmState = PendingConfirmState<string>;
+export type OptionsDeleteConfirmAction = PendingConfirmAction<string>;
 
 export function createOptionsDeleteConfirmState(): OptionsDeleteConfirmState {
-  return createDeleteConfirmState<string>();
+  return createPendingConfirmState<string>();
 }
 
-export const optionsDeleteConfirmReducer = deleteConfirmReducer<string>;
+export const optionsDeleteConfirmReducer = pendingConfirmReducer<string>;

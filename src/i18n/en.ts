@@ -191,6 +191,13 @@ export const en = {
   'logs.warnErrorCount': '{count} warning/error',
   'logs.loggingToggle': 'Collect Logs',
   'logs.clearBtn': 'Clear Logs',
+  'logs.clearTooltip': 'Clear all intercept logs ({count} entries)',
+  'logs.clearEmptyHint': 'No logs to clear',
+  'logs.clearConfirmTitle': 'Clear Intercept Logs',
+  'logs.clearConfirmDesc':
+    'Clear all intercept logs? {count} entries will be permanently removed. This cannot be undone.',
+  'logs.clearConfirm': 'Clear',
+  'logs.clearCancel': 'Cancel',
   'logs.exportBtn': 'Export JSON',
   'logs.exportTooltip':
     'Export current filtered results ({count} entries, no binary content)',

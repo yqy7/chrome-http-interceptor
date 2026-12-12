@@ -30,7 +30,7 @@ interface InterceptLogsViewProps {
   loading: boolean;
   loggingEnabled: boolean;
   onToggleLogging: (enabled: boolean) => void;
-  onClearLogs: () => void;
+  onRequestClearLogs: () => void;
   onJumpToRule: (ruleId: string) => void;
   t: TranslateFn;
 }
@@ -83,7 +83,7 @@ export function InterceptLogsView({
   loading,
   loggingEnabled,
   onToggleLogging,
-  onClearLogs,
+  onRequestClearLogs,
   onJumpToRule,
   t,
 }: InterceptLogsViewProps) {
@@ -191,15 +191,29 @@ export function InterceptLogsView({
             </span>
           )}
 
-          <button
-            type="button"
-            disabled={logs.length === 0}
-            onClick={onClearLogs}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+          {/* Wrap the button so the empty-state hint still shows as a
+              tooltip while the button itself is disabled. */}
+          <span
+            className="inline-flex"
+            title={
+              logs.length === 0 ? t('logs.clearEmptyHint') : undefined
+            }
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>{t('logs.clearBtn')}</span>
-          </button>
+            <button
+              type="button"
+              disabled={logs.length === 0}
+              onClick={onRequestClearLogs}
+              title={
+                logs.length === 0
+                  ? undefined
+                  : t('logs.clearTooltip', { count: logs.length })
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{t('logs.clearBtn')}</span>
+            </button>
+          </span>
         </div>
       </header>
 

@@ -25,6 +25,10 @@ import { RuleEditor } from './components/RuleEditor';
 import { RuleSidebar } from './components/RuleSidebar';
 import { UnsavedChangesModal } from './components/UnsavedChangesModal';
 import {
+  createClearLogsConfirmState,
+  clearLogsConfirmReducer,
+} from './clearLogsConfirm';
+import {
   createOptionsDeleteConfirmState,
   optionsDeleteConfirmReducer,
 } from './deleteConfirm';
@@ -92,6 +96,11 @@ export default function App() {
     optionsDeleteConfirmReducer,
     undefined,
     createOptionsDeleteConfirmState,
+  );
+  const [clearLogsState, dispatchClearLogs] = useReducer(
+    clearLogsConfirmReducer,
+    undefined,
+    createClearLogsConfirmState,
   );
   const handledUrlAction = useRef(false);
 
@@ -301,6 +310,15 @@ export default function App() {
     }
   };
 
+  const requestClearLogs = () => {
+    dispatchClearLogs({ type: 'request', item: logs.length });
+  };
+
+  const confirmClearLogs = () => {
+    dispatchClearLogs({ type: 'confirm' });
+    void clearLogs();
+  };
+
   const handleJumpToRule = (ruleId: string) => {
     setDraftNewRule(null);
     if (config.rules.some((r) => r.id === ruleId)) {
@@ -374,7 +392,7 @@ export default function App() {
           loading={logsLoading}
           loggingEnabled={config.loggingEnabled !== false}
           onToggleLogging={(val) => void setLoggingEnabled(val)}
-          onClearLogs={() => void clearLogs()}
+          onRequestClearLogs={requestClearLogs}
           onJumpToRule={handleJumpToRule}
           t={t}
         />
@@ -436,6 +454,19 @@ export default function App() {
         cancelLabel={t('popup.deleteCancel')}
         onCancel={() => dispatchDelete({ type: 'cancel' })}
         onConfirm={confirmDeleteRule}
+      />
+
+      <ConfirmDialog
+        open={clearLogsState.pending !== null}
+        size="md"
+        title={t('logs.clearConfirmTitle')}
+        description={t('logs.clearConfirmDesc', {
+          count: clearLogsState.pending ?? 0,
+        })}
+        confirmLabel={t('logs.clearConfirm')}
+        cancelLabel={t('logs.clearCancel')}
+        onCancel={() => dispatchClearLogs({ type: 'cancel' })}
+        onConfirm={confirmClearLogs}
       />
     </div>
   );
