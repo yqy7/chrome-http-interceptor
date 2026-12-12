@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Shield } from 'lucide-react';
+import {
+  clearPendingRuleDraft,
+  getPendingRuleDraft,
+  subscribePendingRuleDraft,
+  type OptionsEditorTab,
+  type PendingRuleDraftPayload,
+} from '@/core/devtools/prefill';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useInterceptLogs } from '@/hooks/useInterceptLogs';
 import { useI18n } from '@/i18n/useI18n';
@@ -62,6 +69,7 @@ export default function App() {
   );
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [draftNewRule, setDraftNewRule] = useState<InterceptRule | null>(null);
+  const [draftInitialTab, setDraftInitialTab] = useState<OptionsEditorTab>('request');
   const [isEditorDirty, setIsEditorDirty] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const handledUrlAction = useRef(false);
@@ -93,9 +101,32 @@ export default function App() {
     const defaultName = t('options.defaultRuleName', {
       index: config.rules.length + 1,
     });
+    setDraftInitialTab('request');
     setDraftNewRule(createEmptyRule({ name: defaultName }));
     setActiveView('rules');
   }, [config.rules.length, t]);
+
+  const applyPendingDraft = useCallback(
+    (payload: PendingRuleDraftPayload) => {
+      void clearPendingRuleDraft();
+      const acceptDraft = () => {
+        setDraftInitialTab(payload.initialTab);
+        setDraftNewRule(payload.rule);
+        setActiveView('rules');
+        if (typeof window !== 'undefined' && window.location.hash === '#logs') {
+          window.location.hash = '';
+        }
+      };
+      runWithDirtyGuard(acceptDraft);
+    },
+    [runWithDirtyGuard],
+  );
+
+  useEffect(() => {
+    return subscribePendingRuleDraft((payload) => {
+      applyPendingDraft(payload);
+    });
+  }, [applyPendingDraft]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -118,29 +149,40 @@ export default function App() {
     if (loading || handledUrlAction.current) return;
     handledUrlAction.current = true;
 
-    const params = new URLSearchParams(window.location.search);
-    const action = params.get('action');
-    const ruleId = params.get('ruleId');
+    void getPendingRuleDraft().then((pending) => {
+      if (pending) {
+        void clearPendingRuleDraft();
+        setDraftInitialTab(pending.initialTab);
+        setDraftNewRule(pending.rule);
+        setActiveView('rules');
+        return;
+      }
 
-    if (action === 'new' || window.location.hash === '#new') {
-      const defaultName = t('options.defaultRuleName', {
-        index: config.rules.length + 1,
-      });
-      setDraftNewRule(createEmptyRule({ name: defaultName }));
-      setActiveView('rules');
-      return;
-    }
+      const params = new URLSearchParams(window.location.search);
+      const action = params.get('action');
+      const ruleId = params.get('ruleId');
 
-    if (ruleId && config.rules.some((r) => r.id === ruleId)) {
-      setSelectedRuleId(ruleId);
-      setActiveView('rules');
-      return;
-    }
+      if (action === 'new' || window.location.hash === '#new') {
+        const defaultName = t('options.defaultRuleName', {
+          index: config.rules.length + 1,
+        });
+        setDraftInitialTab('request');
+        setDraftNewRule(createEmptyRule({ name: defaultName }));
+        setActiveView('rules');
+        return;
+      }
 
-    const firstRule = config.rules[0];
-    if (firstRule) {
-      setSelectedRuleId(firstRule.id);
-    }
+      if (ruleId && config.rules.some((r) => r.id === ruleId)) {
+        setSelectedRuleId(ruleId);
+        setActiveView('rules');
+        return;
+      }
+
+      const firstRule = config.rules[0];
+      if (firstRule) {
+        setSelectedRuleId(firstRule.id);
+      }
+    });
   }, [loading, config.rules, t]);
 
   useEffect(() => {
@@ -291,6 +333,7 @@ export default function App() {
         <RuleEditor
           rule={activeEditorRule}
           isNewDraft={draftNewRule !== null}
+          initialTab={draftNewRule ? draftInitialTab : 'request'}
           onSave={handleSaveRule}
           onDiscard={handleDiscardDraft}
           onDirtyChange={setIsEditorDirty}

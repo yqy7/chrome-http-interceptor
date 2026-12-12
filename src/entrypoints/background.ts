@@ -3,6 +3,7 @@ import {
   RUNTIME_MSG_APPEND_LOG,
   RUNTIME_MSG_EXEC_SCRIPT,
   RUNTIME_MSG_OFFSCREEN_EXEC_SCRIPT,
+  RUNTIME_MSG_OPEN_OPTIONS_WITH_DRAFT,
 } from '@/core/hook/protocol';
 import { appendLog } from '@/core/logs';
 import type {
@@ -142,6 +143,27 @@ export default defineBackground(() => {
           sendResponse,
         );
         return true;
+      }
+
+      if (msg?.type === RUNTIME_MSG_OPEN_OPTIONS_WITH_DRAFT) {
+        const optionsUrl = chrome.runtime.getURL('/options.html');
+        void chrome.tabs
+          .query({ url: `${optionsUrl}*` })
+          .then(async (tabs) => {
+            const existing = tabs[0];
+            if (existing?.id !== undefined) {
+              await chrome.tabs.update(existing.id, { active: true });
+              if (existing.windowId !== undefined) {
+                await chrome.windows.update(existing.windowId, { focused: true });
+              }
+            } else {
+              await chrome.tabs.create({ url: optionsUrl });
+            }
+          })
+          .catch(() => {
+            void chrome.tabs.create({ url: optionsUrl });
+          });
+        return false;
       }
 
       return false;

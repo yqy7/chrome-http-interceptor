@@ -34,6 +34,7 @@ type TranslateFn = (key: I18nKey, params?: Record<string, string | number>) => s
 interface RuleEditorProps {
   rule: InterceptRule;
   isNewDraft?: boolean;
+  initialTab?: 'request' | 'response';
   onSave: (updated: InterceptRule) => Promise<void>;
   onDiscard?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -44,6 +45,7 @@ interface RuleEditorProps {
 export function RuleEditor({
   rule,
   isNewDraft = false,
+  initialTab = 'request',
   onSave,
   onDiscard,
   onDirtyChange,
@@ -51,7 +53,7 @@ export function RuleEditor({
   t,
 }: RuleEditorProps) {
   const [draft, setDraft] = useState<InterceptRule>(() => structuredClone(rule));
-  const [activeTab, setActiveTab] = useState<'request' | 'response'>('request');
+  const [activeTab, setActiveTab] = useState<'request' | 'response'>(initialTab);
   const [testUrl, setTestUrl] = useState('https://api.example.com/v1/users');
   const [testMethod, setTestMethod] = useState<HttpMethod>('GET');
   const [testResourceType, setTestResourceType] =
@@ -62,9 +64,10 @@ export function RuleEditor({
 
   useEffect(() => {
     setDraft(structuredClone(rule));
+    setActiveTab(initialTab);
     setValidationError(null);
     setSaveMessage(null);
-  }, [rule]);
+  }, [rule, initialTab]);
 
   const isDirty = useMemo(() => isRuleDirty(rule, draft), [draft, rule]);
   const hasUnsaved = useMemo(
