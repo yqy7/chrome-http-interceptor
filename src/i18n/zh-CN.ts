@@ -53,6 +53,7 @@ export const zhCN: I18nDictionary = {
   'cookie.noSite': '无活动站点',
   'cookie.searchPlaceholder': '筛选 Cookie...',
   'cookie.refreshTitle': '刷新 Cookie',
+  'cookie.copy': '复制',
   'cookie.copyHeader': '复制请求头',
   'cookie.copyJson': '复制 JSON',
   'cookie.copyCurl': '复制 cURL',

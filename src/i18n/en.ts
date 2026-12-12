@@ -53,6 +53,7 @@ export const en = {
   'cookie.noSite': 'No active site',
   'cookie.searchPlaceholder': 'Filter cookies...',
   'cookie.refreshTitle': 'Refresh cookies',
+  'cookie.copy': 'Copy',
   'cookie.copyHeader': 'Copy Header',
   'cookie.copyJson': 'Copy JSON',
   'cookie.copyCurl': 'Copy cURL',

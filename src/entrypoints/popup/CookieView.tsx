@@ -191,9 +191,13 @@ export function CookieView({ t }: CookieViewProps) {
     bulkDeleteReducer,
     createPendingConfirmState<BulkDeleteRequest>(),
   );
+  const [copyOpen, setCopyOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const copyMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const deleteMenuRef = useRef<HTMLDivElement | null>(null);
   const feedbackTimer = useRef<number | null>(null);
 
   const showFeedback = useCallback((message: string, ok = true) => {
@@ -214,15 +218,22 @@ export function CookieView({ t }: CookieViewProps) {
   );
 
   useEffect(() => {
-    if (!exportOpen) return;
+    if (!copyOpen && !exportOpen && !deleteOpen) return;
     const onMouseDown = (event: MouseEvent) => {
-      if (!exportMenuRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (copyOpen && !copyMenuRef.current?.contains(target)) {
+        setCopyOpen(false);
+      }
+      if (exportOpen && !exportMenuRef.current?.contains(target)) {
         setExportOpen(false);
+      }
+      if (deleteOpen && !deleteMenuRef.current?.contains(target)) {
+        setDeleteOpen(false);
       }
     };
     document.addEventListener('mousedown', onMouseDown);
     return () => document.removeEventListener('mousedown', onMouseDown);
-  }, [exportOpen]);
+  }, [copyOpen, exportOpen, deleteOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -419,111 +430,157 @@ export function CookieView({ t }: CookieViewProps) {
         </div>
       </div>
 
-      {/* Batch toolbar */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50/70 px-2.5 py-1.5 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
-        <button
-          type="button"
-          disabled={filtered.length === 0}
-          onClick={() => void handleCopy(formatCookieHeader(filtered))}
-          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-        >
-          <Copy className="h-2.5 w-2.5" />
-          <span>{t('cookie.copyHeader')}</span>
-        </button>
-        <button
-          type="button"
-          disabled={filtered.length === 0}
-          onClick={() => void handleCopy(formatCookiesAsJson(filtered))}
-          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-        >
-          <Copy className="h-2.5 w-2.5" />
-          <span>{t('cookie.copyJson')}</span>
-        </button>
-        <button
-          type="button"
-          disabled={filtered.length === 0}
-          onClick={() =>
-            void handleCopy(formatCookiesAsCurl(filtered, cookieUrl ?? ''))
-          }
-          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-        >
-          <Copy className="h-2.5 w-2.5" />
-          <span>{t('cookie.copyCurl')}</span>
-        </button>
-
-        <div ref={exportMenuRef} className="relative">
-          <button
-            type="button"
-            disabled={filtered.length === 0}
-            aria-haspopup="menu"
-            aria-expanded={exportOpen}
-            onClick={() => setExportOpen((value) => !value)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-          >
-            <Download className="h-2.5 w-2.5" />
-            <span>{t('cookie.export')}</span>
-            <ChevronDown className="h-2.5 w-2.5" />
-          </button>
-          {exportOpen && (
-            <div className="absolute left-0 top-full z-20 mt-1 w-40 overflow-hidden rounded-md border border-slate-200 bg-white py-0.5 shadow-lg dark:border-[#5f6368] dark:bg-[#292a2d]">
-              <button
-                type="button"
-                onClick={() => handleExport('json')}
-                className="block w-full px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-              >
-                {t('cookie.exportJson')}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExport('netscape')}
-                className="block w-full px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-              >
-                {t('cookie.exportNetscape')}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          disabled={!canManage}
-          onClick={() => setImportOpen(true)}
-          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
-        >
-          <Upload className="h-2.5 w-2.5" />
-          <span>{t('cookie.import')}</span>
-        </button>
-
-        <div className="ml-auto flex items-center gap-1">
-          {query.trim() !== '' && (
+      {/* Batch toolbar: single row, copy/export/import left, delete/new right */}
+      <div className="flex flex-nowrap items-center border-b border-slate-200 bg-slate-50/70 px-2.5 py-1.5 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
+          <div ref={copyMenuRef} className="relative shrink-0">
             <button
               type="button"
               disabled={filtered.length === 0}
-              onClick={() => requestBulkDelete(true)}
+              aria-haspopup="menu"
+              aria-expanded={copyOpen}
+              onClick={() => setCopyOpen((value) => !value)}
+              className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+            >
+              <Copy className="h-2.5 w-2.5" />
+              <span>{t('cookie.copy')}</span>
+              <ChevronDown className="h-2.5 w-2.5" />
+            </button>
+            {copyOpen && (
+              <div className="absolute left-0 top-full z-20 mt-1 w-max min-w-full max-w-[200px] overflow-hidden rounded-md border border-slate-200 bg-white py-0.5 shadow-lg dark:border-[#5f6368] dark:bg-[#292a2d]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopyOpen(false);
+                    void handleCopy(formatCookieHeader(filtered));
+                  }}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                >
+                  {t('cookie.copyHeader')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopyOpen(false);
+                    void handleCopy(formatCookiesAsJson(filtered));
+                  }}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                >
+                  {t('cookie.copyJson')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopyOpen(false);
+                    void handleCopy(
+                      formatCookiesAsCurl(filtered, cookieUrl ?? ''),
+                    );
+                  }}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                >
+                  {t('cookie.copyCurl')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div ref={exportMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              disabled={filtered.length === 0}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen((value) => !value)}
+              className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+            >
+              <Download className="h-2.5 w-2.5" />
+              <span>{t('cookie.export')}</span>
+              <ChevronDown className="h-2.5 w-2.5" />
+            </button>
+            {exportOpen && (
+              <div className="absolute left-0 top-full z-20 mt-1 w-40 overflow-hidden rounded-md border border-slate-200 bg-white py-0.5 shadow-lg dark:border-[#5f6368] dark:bg-[#292a2d]">
+                <button
+                  type="button"
+                  onClick={() => handleExport('json')}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                >
+                  {t('cookie.exportJson')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport('netscape')}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+                >
+                  {t('cookie.exportNetscape')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={!canManage}
+            onClick={() => setImportOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+          >
+            <Upload className="h-2.5 w-2.5" />
+            <span>{t('cookie.import')}</span>
+          </button>
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+          <div ref={deleteMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              disabled={cookies.length === 0}
+              aria-haspopup="menu"
+              aria-expanded={deleteOpen}
+              onClick={() => setDeleteOpen((value) => !value)}
               className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/40 dark:bg-[#202124] dark:text-rose-300 dark:hover:bg-rose-500/15"
             >
               <Trash2 className="h-2.5 w-2.5" />
-              <span>
-                {t('cookie.bulkDeleteFiltered', { count: filtered.length })}
-              </span>
+              <span>{t('cookie.delete')}</span>
+              <ChevronDown className="h-2.5 w-2.5" />
             </button>
-          )}
-          <button
-            type="button"
-            disabled={cookies.length === 0}
-            onClick={() => requestBulkDelete(false)}
-            className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/40 dark:bg-[#202124] dark:text-rose-300 dark:hover:bg-rose-500/15"
-          >
-            <Trash2 className="h-2.5 w-2.5" />
-            <span>{t('cookie.bulkDeleteAll')}</span>
-          </button>
+            {deleteOpen && (
+              <div className="absolute right-0 top-full z-20 mt-1 w-max min-w-full max-w-[220px] overflow-hidden rounded-md border border-rose-200 bg-white py-0.5 shadow-lg dark:border-rose-500/40 dark:bg-[#292a2d]">
+                {query.trim() !== '' && (
+                  <button
+                    type="button"
+                    disabled={filtered.length === 0}
+                    onClick={() => {
+                      setDeleteOpen(false);
+                      requestBulkDelete(true);
+                    }}
+                    className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:text-rose-300 dark:hover:bg-rose-500/15"
+                  >
+                    {t('cookie.bulkDeleteFiltered', {
+                      count: filtered.length,
+                    })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={cookies.length === 0}
+                  onClick={() => {
+                    setDeleteOpen(false);
+                    requestBulkDelete(false);
+                  }}
+                  className="block w-full whitespace-nowrap px-2 py-1 text-left text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:text-rose-300 dark:hover:bg-rose-500/15"
+                >
+                  {t('cookie.bulkDeleteAll')}
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             disabled={!canManage}
             onClick={() => setForm({ cookie: null })}
-            className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-transparent bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-2.5 w-2.5" />
             <span>{t('cookie.newCookie')}</span>
           </button>
         </div>
