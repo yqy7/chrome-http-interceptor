@@ -544,16 +544,4 @@ export function createZipBlob(
   return new Blob([copy.buffer], { type: 'application/zip' });
 }
 
-export function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1500);
-}
+export { triggerBlobDownload } from '@/core/download';
