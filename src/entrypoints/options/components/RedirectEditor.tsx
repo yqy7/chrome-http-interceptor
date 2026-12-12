@@ -48,7 +48,7 @@ export function RedirectEditor({
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
           <ArrowRightLeft className="h-3.5 w-3.5 text-purple-600" />
           <span>{t('redirect.title')}</span>
@@ -64,6 +64,7 @@ export function RedirectEditor({
           <option value="regex-substitution">{t('redirect.modeRegexSub')}</option>
         </select>
       </div>
+      <p className="mb-3 text-xs text-slate-500">{t('redirect.subtitle')}</p>
 
       {value.mode === 'none' && (
         <p className="text-xs text-slate-400">{t('redirect.noneHint')}</p>
@@ -87,7 +88,9 @@ export function RedirectEditor({
       )}
 
       {value.mode === 'transform' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">{t('redirect.transformHint')}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {t('redirect.schemeLabel')}
@@ -166,6 +169,7 @@ export function RedirectEditor({
               placeholder={t('redirect.pathPlaceholder')}
               className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
+          </div>
           </div>
         </div>
       )}

@@ -15,10 +15,10 @@ Quickly toggle global interception, switch languages, enable/disable individual 
 
 <img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
 
-### Rule Workbench — URL Matching, Resource Types & Redirect Preview
-Configure `exact` / `contains` / `wildcard` / `regex` patterns, HTTP methods, `Resource Types (empty = all)`, and test live URL matching with real-time redirect target previews.
+### Rule Workbench — URL Matching, Resource Types & URL Rewrite Preview
+Configure `exact` / `contains` / `wildcard` / `regex` patterns, HTTP methods, `Resource Types (empty = all)`, and test live URL matching with real-time URL rewrite / redirect target previews (for example, forwarding production APIs to `localhost:3000` or replacing `/api/v1/(.*)` with `/api/v2/\1`).
 
-![Rule Workbench & Redirect Preview](./docs/screenshots/en/rule-editor-redirect.png)
+![Rule Workbench & URL Rewrite Preview](./docs/screenshots/en/rule-editor-redirect.png)
 
 ### Custom JS Scripts (Offscreen + Sandboxed Iframe)
 Write `async/await` `onRequest` / `onResponse` scripts with configurable priority, execution order, templates, and a built-in dry-run tester powered by the real Offscreen + Sandbox runner.
@@ -39,7 +39,7 @@ Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrom
 
 - **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.
 - **Request Modification**:
-  - **URL Redirect**: Native MV3 redirects via `chrome.declarativeNetRequest` supporting full target URL (`url`), URL parts transform (`scheme`, `host`, `port`, `path`, merged atomically with `queryParams`), and regex capture-group substitution (`\1`, `\2`), complete with target preview and redirect-loop detection.
+  - **URL Rewrite / Redirect**: Native MV3 URL rewriting via `chrome.declarativeNetRequest` supporting full target URL replacement (`url`), host/port/path replacement (`transform`, e.g. forwarding a domain to `localhost:3000` while keeping path and query), and regex URL replacement (`\1`, `\2`, e.g. rewriting `/api/v1/(.*)` to `/api/v2/\1`), complete with rewritten URL preview and loop detection.
   - **Request Headers**: `set`, `append`, or `remove` headers (including browser-restricted headers like `Origin`, `Referer`, `User-Agent`, `Cookie`) via `chrome.declarativeNetRequest`.
   - **Query Parameters**: `set` or `remove` URL query parameters via `chrome.declarativeNetRequest`.
   - **Request Body**: `replace`, `json-merge` (deep merge), and `json-path` (`set`/`remove` with dot and array index paths) via Main World `fetch` / `XMLHttpRequest` hooks.
@@ -58,7 +58,7 @@ Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrom
 
 1. **Open**: Press `F12` (or `Cmd+Option+I` on macOS) to open Chrome DevTools and switch to the **`HTTP Interceptor`** panel.
 2. **Monitor Controls**: Toggle **Recording / Paused**, **Clear** captured requests, enable **Preserve log** across page navigations, filter by URL / method / status code or resource type (`All`, `Fetch/XHR`, `Doc`, `JS`, `CSS`, `Img`, `Other`), and spot **Matched Rules** badges directly in the request list.
-3. **One-Click Prefilled Rule Workflow**: Select any request to inspect **Headers**, **Payload** (Query Params & Request Body), and **Response** (lazy-loaded via `getContent`). Click **Create Rule**, **Redirect**, **Mock Response**, **Edit Status**, or the per-row **Edit / Remove** buttons next to any header, query parameter, or body — the extension opens the Options Workbench (`options.html`) in an unsaved new-rule draft prefilled with the URL pattern, HTTP method, resource type, and target modification so you can review and save it with one click.
+3. **One-Click Prefilled Rule Workflow**: Select any request to inspect **Headers**, **Payload** (Query Params & Request Body), and **Response** (lazy-loaded via `getContent`). Click **Create Rule**, **Rewrite URL**, **Mock Response**, **Edit Status**, or the per-row **Edit / Remove** buttons next to any header, query parameter, or body — the extension opens the Options Workbench (`options.html`) in an unsaved new-rule draft prefilled with the URL pattern, HTTP method, resource type, and target modification so you can review and save it with one click.
 4. **Theme Adaptation**: Automatically follows Chrome DevTools' Light or Dark theme (`chrome.devtools.panels.themeName`, with `prefers-color-scheme` fallback) and includes a compact top-bar switcher (`Auto (DevTools)` / `Light` / `Dark`).
 
 ## Architecture

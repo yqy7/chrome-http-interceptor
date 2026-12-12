@@ -15,10 +15,10 @@
 
 <img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" width="390" />
 
-### 规则工作台：URL 匹配、资源类型过滤与重定向预览
-支持 `exact` / `contains` / `wildcard` / `regex` 匹配、HTTP 方法过滤、`Resource Types（留空 = 全部）` 过滤，以及即时 URL 匹配测试与重定向目标 URL 实时预览。
+### 规则工作台：URL 匹配、资源类型过滤与 URL 替换预览
+支持 `exact` / `contains` / `wildcard` / `regex` 匹配、HTTP 方法过滤、`Resource Types（留空 = 全部）` 过滤，以及即时 URL 匹配测试与**替换后 URL 实时预览**（如将线上域名转发到 `localhost:3000` 或将 `/api/v1/(.*)` 替换为 `/api/v2/\1`）。
 
-![规则工作台与重定向预览](./docs/screenshots/zh/rule-editor-redirect.png)
+![规则工作台与 URL 替换预览](./docs/screenshots/zh/rule-editor-redirect.png)
 
 ### 自定义脚本编辑器（Offscreen + Sandboxed Iframe）
 支持编写 `async/await` `onRequest` / `onResponse` 脚本，可配置优先级与相对声明式执行时机，并提供快捷模板与基于真实 Offscreen + 沙箱的在线试运行。
@@ -39,7 +39,7 @@
 
 - **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
 - **请求阶段修改**：
-  - **URL 重定向（Redirect）**：基于 `chrome.declarativeNetRequest` 原生实现重定向，支持完整目标 URL（`url`）、URL 部件改写（`scheme`/`host`/`port`/`path`，与 Query 参数原子合并）及正则捕获组替换（`\1`、`\2`），并在测试器中提供目标 URL 预览与潜在死循环预警。
+  - **URL 替换 / 重定向（URL Rewrite / Redirect）**：基于 `chrome.declarativeNetRequest` 原生实现 URL 替换，支持替换为完整 URL（`url`）、替换域名 / 路径 / 端口（`transform`，如仅改域名为 `localhost`、端口为 `3000` 即可保留原路径和参数）及正则替换 URL（`\1`、`\2`，如将 `/api/v1/(.*)` 替换为 `/api/v2/\1`），并在测试器中提供替换后 URL 预览与潜在循环警告。
   - **请求头（Request Headers）**：通过 `chrome.declarativeNetRequest` 实现增、改、删（`set` / `append` / `remove`），支持修改 `Origin`、`Referer`、`User-Agent`、`Cookie` 等浏览器受限请求头。
   - **Query 参数**：通过 `chrome.declarativeNetRequest` 自动新增、覆盖或移除 URL 查询参数。
   - **请求体（Request Body）**：通过 Main World `fetch` / `XMLHttpRequest` Hook 支持全文替换（`replace`）、JSON 深合并（`json-merge`）及 JSONPath 局部补丁（`json-path`，支持点分路径与数组下标）。
@@ -58,7 +58,7 @@
 
 1. **打开方式**：在任意网页按 `F12`（macOS 为 `Cmd+Option+I`）打开 Chrome 开发者工具，切换到 **`HTTP Interceptor`** 面板即可使用。
 2. **监听与筛选控制**：支持**录制中 / 已暂停**切换、**清空**列表、**保留日志（Preserve log）**（页面刷新/跳转时不清空）、按 URL / 方法 / 状态码实时过滤、按资源类型胶囊筛选（`全部` / `Fetch/XHR` / `文档` / `JS` / `CSS` / `图片` / `其他`），并在请求列表与详情中直观高亮已命中的拦截规则。
-3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 重定向 / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数、Body 旁的**修改 / 移除 / 在规则中修改**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。
+3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 替换 URL / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数、Body 旁的**修改 / 移除 / 在规则中修改**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。
 4. **浅色 / 深色主题适配**：默认自动跟随 Chrome DevTools 当前主题（`chrome.devtools.panels.themeName`，并支持系统 `prefers-color-scheme` 兜底），同时在面板顶栏提供快捷切换器（`跟随 DevTools` / `浅色` / `深色`）。
 
 ## 技术架构
