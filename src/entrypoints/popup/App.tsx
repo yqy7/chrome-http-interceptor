@@ -4,6 +4,7 @@ import {
   FileText,
   GripVertical,
   Search,
+  Settings,
   Sliders,
   Trash2,
 } from 'lucide-react';
@@ -73,7 +74,7 @@ export default function App() {
     );
   }, [config.rules, query]);
 
-  const openOptions = (ruleId?: string, hash?: '#logs') => {
+  const openOptions = (ruleId?: string, hash?: '#logs' | '#cookies') => {
     const base = chrome.runtime.getURL('/options.html');
     const params = new URLSearchParams();
     if (ruleId) params.set('ruleId', ruleId);
@@ -81,6 +82,11 @@ export default function App() {
     const url = `${base}${qs ? `?${qs}` : ''}${hash ?? ''}`;
     void chrome.tabs.create({ url });
   };
+
+  const shortcutLabel =
+    view === 'cookies' ? t('popup.openCookieGuard') : t('popup.openManager');
+  const shortcutHash: '#cookies' | undefined =
+    view === 'cookies' ? '#cookies' : undefined;
 
   return (
     <div className="flex h-[500px] w-[390px] flex-col bg-slate-50 text-slate-900 dark:bg-[#202124] dark:text-[#e8eaed]">
@@ -104,6 +110,15 @@ export default function App() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openOptions(undefined, shortcutHash)}
+            title={shortcutLabel}
+            aria-label={shortcutLabel}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
           <GitHubLink t={t} />
           <LocaleSwitcher
             compact

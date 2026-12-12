@@ -27,6 +27,8 @@ export const zhCN: I18nDictionary = {
   // Popup
   'popup.tabRules': '规则',
   'popup.tabCookies': 'Cookie',
+  'popup.openManager': '打开管理页',
+  'popup.openCookieGuard': '打开 Cookie 防护页',
   'popup.activeRulesSummary': '已启用 {enabled} / {total} 条规则',
   'popup.paused': '拦截已暂停',
   'popup.toggleGlobalAria': '切换全局拦截开关',

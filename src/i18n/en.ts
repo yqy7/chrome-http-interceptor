@@ -25,6 +25,8 @@ export const en = {
   // Popup
   'popup.tabRules': 'Rules',
   'popup.tabCookies': 'Cookies',
+  'popup.openManager': 'Open manager',
+  'popup.openCookieGuard': 'Open cookie protection',
   'popup.activeRulesSummary': '{enabled} / {total} rules active',
   'popup.paused': 'Interception paused',
   'popup.toggleGlobalAria': 'Toggle global interception',
