@@ -22,7 +22,7 @@ export function LocaleSwitcher({
         aria-label={t('locale.label')}
         value={value}
         onChange={(e) => onChange(e.target.value as AppLocale)}
-        className={`rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 focus:border-indigo-500 focus:outline-none ${
+        className={`rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a] ${
           compact ? 'px-1.5 py-1 text-[11px]' : 'px-2 py-1'
         }`}
       >

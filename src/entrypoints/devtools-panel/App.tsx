@@ -12,6 +12,9 @@ import {
   X,
   CheckCircle2,
   Globe,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
@@ -30,6 +33,8 @@ import {
   buildRuleDraftFromNetworkEntry,
   setPendingRuleDraft,
 } from '@/core/devtools/prefill';
+import { resolveDevToolsTheme } from '@/core/devtools/theme';
+import type { DevtoolsTheme } from '@/types/rule';
 
 type ResourceFilter = 'all' | 'xhr' | 'doc' | 'js' | 'css' | 'img' | 'other';
 type DetailTab = 'headers' | 'payload' | 'response';
@@ -50,11 +55,19 @@ function matchesResourceFilter(
 }
 
 function getStatusBadgeClass(status: number): string {
-  if (status >= 200 && status < 300) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-  if (status >= 300 && status < 400) return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-  if (status >= 400 && status < 500) return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-  if (status >= 500) return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-  return 'bg-slate-800 text-slate-300 border-slate-700';
+  if (status >= 200 && status < 300) {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
+  }
+  if (status >= 300 && status < 400) {
+    return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30';
+  }
+  if (status >= 400 && status < 500) {
+    return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+  }
+  if (status >= 500) {
+    return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
+  }
+  return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-[#35363a] dark:text-[#9aa0a6] dark:border-[#3c4043]';
 }
 
 function formatBytes(bytes?: number): string {
@@ -97,8 +110,17 @@ function tryPrettyBody(body?: string): string {
 }
 
 export function App() {
-  const { config, setLocale } = useInterceptorConfig();
+  const { config, setLocale, setDevtoolsTheme } = useInterceptorConfig();
   const { t } = useI18n(config.locale, setLocale, 'devtools.panelTitle');
+
+  const [chromeThemeName, setChromeThemeName] = useState<string | undefined>(
+    () => chrome.devtools?.panels?.themeName,
+  );
+  const [prefersDark, setPrefersDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  );
 
   const [requests, setRequests] = useState<CapturedNetworkRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -116,6 +138,53 @@ export function App() {
 
   const harEntriesRef = useRef<Map<string, chrome.devtools.network.Request>>(new Map());
   const seqRef = useRef(0);
+
+  // Listen to Chrome DevTools theme changes and system prefers-color-scheme fallback
+  useEffect(() => {
+    let active = true;
+    const panelsApi = chrome.devtools?.panels as
+      | (typeof chrome.devtools.panels & {
+          setThemeChangeHandler?: (cb: ((themeName: string) => void) | null) => void;
+        })
+      | undefined;
+
+    if (panelsApi?.themeName) {
+      setChromeThemeName(panelsApi.themeName);
+    }
+    if (typeof panelsApi?.setThemeChangeHandler === 'function') {
+      panelsApi.setThemeChangeHandler((nextTheme: string) => {
+        if (active) {
+          setChromeThemeName(nextTheme);
+        }
+      });
+    }
+
+    const mediaQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+
+    const handleMediaChange = (e: MediaQueryListEvent) => {
+      if (active) {
+        setPrefersDark(e.matches);
+      }
+    };
+
+    mediaQuery?.addEventListener('change', handleMediaChange);
+
+    return () => {
+      active = false;
+      mediaQuery?.removeEventListener('change', handleMediaChange);
+    };
+  }, []);
+
+  const themePreference: DevtoolsTheme = config.devtoolsTheme ?? 'auto';
+  const resolvedTheme = resolveDevToolsTheme(themePreference, chromeThemeName, prefersDark);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
 
   useEffect(() => {
     const networkApi = chrome.devtools?.network;
@@ -253,14 +322,17 @@ export function App() {
     { key: 'other', label: t('devtools.filterOther') },
   ];
 
+  const ThemeIcon =
+    themePreference === 'auto' ? Monitor : resolvedTheme === 'dark' ? Moon : Sun;
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100 select-text">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-slate-900 select-text dark:bg-[#202124] dark:text-[#e8eaed]">
       {/* Top Toolbar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 pr-2 border-r border-slate-800">
+          <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2 dark:border-[#3c4043]">
             <BrandLogo size={18} />
-            <span className="text-xs font-semibold tracking-tight text-slate-100">
+            <span className="text-xs font-semibold tracking-tight text-slate-900 dark:text-[#e8eaed]">
               HTTP Interceptor
             </span>
           </div>
@@ -270,12 +342,12 @@ export function App() {
             onClick={() => setIsRecording((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
               isRecording
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]'
             }`}
           >
             {isRecording ? (
-              <Circle className="h-3 w-3 fill-rose-400 text-rose-400" />
+              <Circle className="h-3 w-3 fill-rose-500 text-rose-500 dark:fill-rose-400 dark:text-rose-400" />
             ) : (
               <Pause className="h-3 w-3" />
             )}
@@ -285,18 +357,18 @@ export function App() {
           <button
             type="button"
             onClick={handleClear}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>{t('devtools.clear')}</span>
           </button>
 
-          <label className="inline-flex items-center gap-1.5 px-1 text-xs text-slate-300 cursor-pointer">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-xs text-slate-600 dark:text-[#9aa0a6]">
             <input
               type="checkbox"
               checked={preserveLog}
               onChange={(e) => setPreserveLog(e.target.checked)}
-              className="rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+              className="rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-[#5f6368] dark:bg-[#202124]"
             />
             <span>{t('devtools.preserveLog')}</span>
           </label>
@@ -304,17 +376,17 @@ export function App() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('devtools.searchPlaceholder')}
-              className="w-56 rounded-md border border-slate-700 bg-slate-950 py-1 pl-7 pr-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-56 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8]"
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950 p-0.5">
+          <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
             {filterOptions.map((opt) => (
               <button
                 key={opt.key}
@@ -322,8 +394,8 @@ export function App() {
                 onClick={() => setResourceFilter(opt.key)}
                 className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   resourceFilter === opt.key
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-indigo-600 text-white dark:bg-[#1a73e8] dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
                 }`}
               >
                 {opt.label}
@@ -331,12 +403,27 @@ export function App() {
             ))}
           </div>
 
+          {/* Theme Switcher */}
+          <div className="inline-flex items-center gap-1" title={t('devtools.themeLabel')}>
+            <ThemeIcon className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-[#9aa0a6]" />
+            <select
+              aria-label={t('devtools.themeLabel')}
+              value={themePreference}
+              onChange={(e) => void setDevtoolsTheme(e.target.value as DevtoolsTheme)}
+              className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
+            >
+              <option value="auto">{t('devtools.themeAuto')}</option>
+              <option value="light">{t('devtools.themeLight')}</option>
+              <option value="dark">{t('devtools.themeDark')}</option>
+            </select>
+          </div>
+
           <LocaleSwitcher value={config.locale ?? 'auto'} onChange={setLocale} t={t} compact />
 
           <button
             type="button"
             onClick={handleOpenWorkbench}
-            className="inline-flex items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25"
+            className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-[#8ab4f8]/30 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8] dark:hover:bg-[#1a73e8]/25"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>{t('devtools.openWorkbench')}</span>
@@ -345,25 +432,29 @@ export function App() {
       </header>
 
       {/* Main Split Pane */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left: Request List */}
-        <aside className="flex w-[42%] min-w-[300px] max-w-[560px] flex-col border-r border-slate-800 bg-slate-950">
-          <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-1.5 text-[11px] text-slate-400">
+        <aside className="flex w-[42%] min-w-[300px] max-w-[560px] flex-col border-r border-slate-200 bg-white dark:border-[#3c4043] dark:bg-[#202124]">
+          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5 text-[11px] text-slate-500 dark:border-[#3c4043] dark:text-[#9aa0a6]">
             <span>{t('devtools.requestsCount', { count: filteredRequests.length })}</span>
           </div>
 
           {requests.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-              <Globe className="mb-3 h-8 w-8 text-slate-600" />
-              <p className="text-sm font-medium text-slate-300">{t('devtools.emptyTitle')}</p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">{t('devtools.emptyDesc')}</p>
+              <Globe className="mb-3 h-8 w-8 text-slate-300 dark:text-[#5f6368]" />
+              <p className="text-sm font-medium text-slate-700 dark:text-[#e8eaed]">
+                {t('devtools.emptyTitle')}
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-[#9aa0a6]">
+                {t('devtools.emptyDesc')}
+              </p>
             </div>
           ) : filteredRequests.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-slate-500">
+            <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-slate-500 dark:text-[#9aa0a6]">
               {t('devtools.emptyFiltered')}
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-900">
+            <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-[#2e3034]">
               {filteredRequests.map((req) => {
                 const { path, host } = formatUrlDisplay(req.url);
                 const matched = matchedRulesMap.get(req.id) ?? [];
@@ -373,15 +464,15 @@ export function App() {
                     key={req.id}
                     type="button"
                     onClick={() => setSelectedId(req.id)}
-                    className={`w-full text-left px-3 py-2 transition-colors ${
+                    className={`w-full border-l-2 px-3 py-2 text-left transition-colors ${
                       isSelected
-                        ? 'bg-indigo-600/20 border-l-2 border-l-indigo-400'
-                        : 'hover:bg-slate-900/80 border-l-2 border-l-transparent'
+                        ? 'border-l-indigo-500 bg-indigo-50/80 dark:border-l-[#8ab4f8] dark:bg-[#1a73e8]/15'
+                        : 'border-l-transparent hover:bg-slate-50 dark:hover:bg-[#292a2d]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-[#35363a] dark:text-[#e8eaed]">
                           {req.method}
                         </span>
                         <span
@@ -391,14 +482,17 @@ export function App() {
                         >
                           {req.status || '-'}
                         </span>
-                        <span className="truncate font-mono text-xs text-slate-100" title={req.url}>
+                        <span
+                          className="truncate font-mono text-xs text-slate-900 dark:text-[#e8eaed]"
+                          title={req.url}
+                        >
                           {path}
                         </span>
                       </div>
 
                       {matched.length > 0 && (
                         <span
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300 border border-emerald-500/30"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                           title={matched.map((r) => r.name).join(', ')}
                         >
                           <CheckCircle2 className="h-2.5 w-2.5" />
@@ -407,7 +501,7 @@ export function App() {
                       )}
                     </div>
 
-                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
                       <span className="truncate">{host}</span>
                       <span className="shrink-0 font-mono">
                         {req.resourceType} · {formatDuration(req.durationMs)} ·{' '}
@@ -422,21 +516,21 @@ export function App() {
         </aside>
 
         {/* Right: Detail Inspector */}
-        <main className="flex flex-1 min-w-0 flex-col bg-slate-950">
+        <main className="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#202124]">
           {!selectedRequest ? (
-            <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-slate-500">
+            <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-slate-500 dark:text-[#9aa0a6]">
               {t('devtools.selectRequest')}
             </div>
           ) : (
             <>
               {/* Request summary & quick rule creation actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/50 px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 dark:border-[#3c4043] dark:bg-[#292a2d]/70">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-200">
+                  <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:bg-[#35363a] dark:text-[#e8eaed]">
                     {selectedRequest.method}
                   </span>
                   <span
-                    className="truncate font-mono text-xs text-slate-300"
+                    className="truncate font-mono text-xs text-slate-700 dark:text-[#e8eaed]"
                     title={selectedRequest.url}
                   >
                     {selectedRequest.url}
@@ -449,7 +543,7 @@ export function App() {
                     onClick={() =>
                       jumpToWorkbenchWithIntent(selectedRequest, { type: 'create-rule' })
                     }
-                    className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                    className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500 dark:bg-[#1a73e8] dark:hover:bg-[#1967d2]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t('devtools.createRule')}</span>
@@ -460,7 +554,7 @@ export function App() {
                     onClick={() =>
                       jumpToWorkbenchWithIntent(selectedRequest, { type: 'redirect-url' })
                     }
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
                   >
                     <ArrowRightLeft className="h-3.5 w-3.5" />
                     <span>{t('devtools.redirectUrl')}</span>
@@ -471,7 +565,7 @@ export function App() {
                     onClick={() =>
                       jumpToWorkbenchWithIntent(selectedRequest, { type: 'mock-response' })
                     }
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
                   >
                     <FileCode2 className="h-3.5 w-3.5" />
                     <span>{t('devtools.mockResponse')}</span>
@@ -482,7 +576,7 @@ export function App() {
                     onClick={() =>
                       jumpToWorkbenchWithIntent(selectedRequest, { type: 'edit-status-code' })
                     }
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:bg-[#35363a]"
                   >
                     <Pencil className="h-3 w-3" />
                     <span>{t('devtools.editStatusCode')}</span>
@@ -491,7 +585,7 @@ export function App() {
               </div>
 
               {/* Detail Tabs */}
-              <div className="flex items-center gap-1 border-b border-slate-800 px-4 pt-1.5 bg-slate-900/30">
+              <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/40 px-4 pt-1.5 dark:border-[#3c4043] dark:bg-[#292a2d]/40">
                 {(
                   [
                     { key: 'headers', label: t('devtools.tabHeaders') },
@@ -505,8 +599,8 @@ export function App() {
                     onClick={() => setDetailTab(tab.key)}
                     className={`border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
                       detailTab === tab.key
-                        ? 'border-indigo-400 text-indigo-300'
-                        : 'border-transparent text-slate-400 hover:text-slate-200'
+                        ? 'border-indigo-600 text-indigo-700 dark:border-[#8ab4f8] dark:text-[#8ab4f8]'
+                        : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
                     }`}
                   >
                     {tab.label}
@@ -515,56 +609,72 @@ export function App() {
               </div>
 
               {/* Tab Content */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+              <div className="flex-1 space-y-4 overflow-y-auto p-4">
                 {detailTab === 'headers' && (
                   <>
                     {/* General */}
-                    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionGeneral')}
                       </h3>
-                      <dl className="grid grid-cols-[130px_1fr] gap-y-1.5 gap-x-3 text-xs">
-                        <dt className="text-slate-400">{t('devtools.requestUrl')}</dt>
-                        <dd className="break-all font-mono text-slate-100">
+                      <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.requestUrl')}
+                        </dt>
+                        <dd className="break-all font-mono text-slate-900 dark:text-[#e8eaed]">
                           {selectedRequest.url}
                         </dd>
 
-                        <dt className="text-slate-400">{t('devtools.requestMethod')}</dt>
-                        <dd className="font-mono text-slate-100">{selectedRequest.method}</dd>
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.requestMethod')}
+                        </dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
+                          {selectedRequest.method}
+                        </dd>
 
-                        <dt className="text-slate-400">{t('devtools.statusCode')}</dt>
-                        <dd className="font-mono text-slate-100">
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.statusCode')}
+                        </dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
                           {selectedRequest.status} {selectedRequest.statusText}
                         </dd>
 
-                        <dt className="text-slate-400">{t('devtools.resourceType')}</dt>
-                        <dd className="font-mono text-slate-100">{selectedRequest.resourceType}</dd>
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.resourceType')}
+                        </dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
+                          {selectedRequest.resourceType}
+                        </dd>
 
-                        <dt className="text-slate-400">{t('devtools.mimeType')}</dt>
-                        <dd className="font-mono text-slate-100">
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.mimeType')}
+                        </dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
                           {selectedRequest.mimeType || '-'}
                         </dd>
 
-                        <dt className="text-slate-400">{t('devtools.duration')}</dt>
-                        <dd className="font-mono text-slate-100">
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.duration')}
+                        </dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
                           {formatDuration(selectedRequest.durationMs)}
                         </dd>
 
-                        <dt className="text-slate-400">{t('devtools.size')}</dt>
-                        <dd className="font-mono text-slate-100">
+                        <dt className="text-slate-500 dark:text-[#9aa0a6]">{t('devtools.size')}</dt>
+                        <dd className="font-mono text-slate-900 dark:text-[#e8eaed]">
                           {formatBytes(selectedRequest.size)}
                         </dd>
 
                         {selectedMatchedRules.length > 0 && (
                           <>
-                            <dt className="text-slate-400">
+                            <dt className="text-slate-500 dark:text-[#9aa0a6]">
                               {t('devtools.matchedRules', { count: selectedMatchedRules.length })}
                             </dt>
                             <dd className="flex flex-wrap gap-1">
                               {selectedMatchedRules.map((rule) => (
                                 <span
                                   key={rule.id}
-                                  className="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] text-emerald-300"
+                                  className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                                 >
                                   {rule.name}
                                 </span>
@@ -576,27 +686,31 @@ export function App() {
                     </section>
 
                     {/* Request Headers */}
-                    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionRequestHeaders')} (
                         {selectedRequest.requestHeaders.length})
                       </h3>
                       {selectedRequest.requestHeaders.length === 0 ? (
-                        <p className="text-xs text-slate-500">{t('devtools.noHeaders')}</p>
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.noHeaders')}
+                        </p>
                       ) : (
-                        <div className="divide-y divide-slate-800/80">
+                        <div className="divide-y divide-slate-200/80 dark:divide-[#3c4043]">
                           {selectedRequest.requestHeaders.map((h, idx) => (
                             <div
                               key={`${h.name}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
                               <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
-                                <span className="break-all font-mono font-medium text-indigo-300">
+                                <span className="break-all font-mono font-medium text-indigo-700 dark:text-[#8ab4f8]">
                                   {h.name}
                                 </span>
-                                <span className="break-all font-mono text-slate-200">{h.value}</span>
+                                <span className="break-all font-mono text-slate-800 dark:text-[#e8eaed]">
+                                  {h.value}
+                                </span>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1 opacity-80 group-hover:opacity-100">
+                              <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -606,7 +720,7 @@ export function App() {
                                       value: h.value,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-200 hover:bg-indigo-600 hover:border-indigo-500"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
                                 >
                                   <Pencil className="h-2.5 w-2.5" />
                                   <span>{t('devtools.editHeader')}</span>
@@ -619,7 +733,7 @@ export function App() {
                                       name: h.name,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-rose-300 hover:bg-rose-600/30 hover:border-rose-500/50"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:border-[#3c4043] dark:bg-[#202124] dark:text-rose-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/20"
                                 >
                                   <X className="h-2.5 w-2.5" />
                                   <span>{t('devtools.removeHeader')}</span>
@@ -632,27 +746,31 @@ export function App() {
                     </section>
 
                     {/* Response Headers */}
-                    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionResponseHeaders')} (
                         {selectedRequest.responseHeaders.length})
                       </h3>
                       {selectedRequest.responseHeaders.length === 0 ? (
-                        <p className="text-xs text-slate-500">{t('devtools.noHeaders')}</p>
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.noHeaders')}
+                        </p>
                       ) : (
-                        <div className="divide-y divide-slate-800/80">
+                        <div className="divide-y divide-slate-200/80 dark:divide-[#3c4043]">
                           {selectedRequest.responseHeaders.map((h, idx) => (
                             <div
                               key={`${h.name}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
                               <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
-                                <span className="break-all font-mono font-medium text-emerald-300">
+                                <span className="break-all font-mono font-medium text-emerald-700 dark:text-emerald-300">
                                   {h.name}
                                 </span>
-                                <span className="break-all font-mono text-slate-200">{h.value}</span>
+                                <span className="break-all font-mono text-slate-800 dark:text-[#e8eaed]">
+                                  {h.value}
+                                </span>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1 opacity-80 group-hover:opacity-100">
+                              <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -662,7 +780,7 @@ export function App() {
                                       value: h.value,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-200 hover:bg-indigo-600 hover:border-indigo-500"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
                                 >
                                   <Pencil className="h-2.5 w-2.5" />
                                   <span>{t('devtools.editHeader')}</span>
@@ -675,7 +793,7 @@ export function App() {
                                       name: h.name,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-rose-300 hover:bg-rose-600/30 hover:border-rose-500/50"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:border-[#3c4043] dark:bg-[#202124] dark:text-rose-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/20"
                                 >
                                   <X className="h-2.5 w-2.5" />
                                   <span>{t('devtools.removeHeader')}</span>
@@ -692,28 +810,30 @@ export function App() {
                 {detailTab === 'payload' && (
                   <>
                     {/* Query String Parameters */}
-                    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionQueryParams')} ({selectedRequest.queryParams.length})
                       </h3>
                       {selectedRequest.queryParams.length === 0 ? (
-                        <p className="text-xs text-slate-500">{t('devtools.noQueryParams')}</p>
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.noQueryParams')}
+                        </p>
                       ) : (
-                        <div className="divide-y divide-slate-800/80">
+                        <div className="divide-y divide-slate-200/80 dark:divide-[#3c4043]">
                           {selectedRequest.queryParams.map((qp, idx) => (
                             <div
                               key={`${qp.key}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
                               <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
-                                <span className="break-all font-mono font-medium text-sky-300">
+                                <span className="break-all font-mono font-medium text-sky-700 dark:text-sky-300">
                                   {qp.key}
                                 </span>
-                                <span className="break-all font-mono text-slate-200">
+                                <span className="break-all font-mono text-slate-800 dark:text-[#e8eaed]">
                                   {qp.value}
                                 </span>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1 opacity-80 group-hover:opacity-100">
+                              <div className="flex shrink-0 items-center gap-1 opacity-85 group-hover:opacity-100">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -723,7 +843,7 @@ export function App() {
                                       value: qp.value,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-200 hover:bg-indigo-600 hover:border-indigo-500"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
                                 >
                                   <Pencil className="h-2.5 w-2.5" />
                                   <span>{t('devtools.editParam')}</span>
@@ -736,7 +856,7 @@ export function App() {
                                       key: qp.key,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-rose-300 hover:bg-rose-600/30 hover:border-rose-500/50"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:border-[#3c4043] dark:bg-[#202124] dark:text-rose-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/20"
                                 >
                                   <X className="h-2.5 w-2.5" />
                                   <span>{t('devtools.removeParam')}</span>
@@ -749,9 +869,9 @@ export function App() {
                     </section>
 
                     {/* Request Payload */}
-                    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+                    <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                           {t('devtools.sectionRequestBody')}
                         </h3>
                         <button
@@ -761,16 +881,18 @@ export function App() {
                               type: 'edit-request-body',
                             })
                           }
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-indigo-600 hover:border-indigo-500"
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
                         >
                           <Pencil className="h-2.5 w-2.5" />
                           <span>{t('devtools.editBody')}</span>
                         </button>
                       </div>
                       {!selectedRequest.requestBody ? (
-                        <p className="text-xs text-slate-500">{t('devtools.noRequestBody')}</p>
+                        <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                          {t('devtools.noRequestBody')}
+                        </p>
                       ) : (
-                        <pre className="max-h-[420px] overflow-auto rounded border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200 whitespace-pre-wrap break-all">
+                        <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-[#3c4043] dark:bg-[#1a1b1e] dark:text-[#e8eaed]">
                           {tryPrettyBody(selectedRequest.requestBody)}
                         </pre>
                       )}
@@ -779,9 +901,9 @@ export function App() {
                 )}
 
                 {detailTab === 'response' && (
-                  <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+                  <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-[#3c4043] dark:bg-[#292a2d]/50">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionResponseBody')}
                       </h3>
                       <div className="flex items-center gap-1.5">
@@ -792,7 +914,7 @@ export function App() {
                               type: 'edit-response-body',
                             })
                           }
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-indigo-600 hover:border-indigo-500"
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:hover:border-[#8ab4f8] dark:hover:bg-[#1a73e8]"
                         >
                           <Pencil className="h-2.5 w-2.5" />
                           <span>{t('devtools.editBody')}</span>
@@ -802,7 +924,7 @@ export function App() {
                           onClick={() =>
                             jumpToWorkbenchWithIntent(selectedRequest, { type: 'mock-response' })
                           }
-                          className="inline-flex items-center gap-1 rounded border border-indigo-500/40 bg-indigo-500/15 px-2 py-0.5 text-[11px] text-indigo-300 hover:bg-indigo-500/25"
+                          className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700 hover:bg-indigo-100 dark:border-[#8ab4f8]/30 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8] dark:hover:bg-[#1a73e8]/25"
                         >
                           <FileCode2 className="h-2.5 w-2.5" />
                           <span>{t('devtools.mockResponse')}</span>
@@ -811,17 +933,21 @@ export function App() {
                     </div>
 
                     {!selectedRequest.responseBodyLoaded ? (
-                      <p className="text-xs text-slate-400">{t('devtools.loadingResponse')}</p>
+                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                        {t('devtools.loadingResponse')}
+                      </p>
                     ) : selectedRequest.responseBodyEncoding === 'base64' ? (
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.binaryResponse', {
                           mimeType: selectedRequest.mimeType || 'application/octet-stream',
                         })}
                       </p>
                     ) : !selectedRequest.responseBody ? (
-                      <p className="text-xs text-slate-500">{t('devtools.noResponseBody')}</p>
+                      <p className="text-xs text-slate-500 dark:text-[#9aa0a6]">
+                        {t('devtools.noResponseBody')}
+                      </p>
                     ) : (
-                      <pre className="max-h-[520px] overflow-auto rounded border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200 whitespace-pre-wrap break-all">
+                      <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-[#3c4043] dark:bg-[#1a1b1e] dark:text-[#e8eaed]">
                         {tryPrettyBody(selectedRequest.responseBody)}
                       </pre>
                     )}

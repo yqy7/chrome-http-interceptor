@@ -343,4 +343,8 @@ export const zhCN: I18nDictionary = {
   'devtools.loadingResponse': '正在读取响应内容...',
   'devtools.noResponseBody': '暂无可展示的响应体。',
   'devtools.binaryResponse': '二进制或 Base64 编码响应 ({mimeType})。',
+  'devtools.themeLabel': '主题',
+  'devtools.themeAuto': '跟随 DevTools',
+  'devtools.themeLight': '浅色',
+  'devtools.themeDark': '深色',
 };

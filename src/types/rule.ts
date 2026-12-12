@@ -158,9 +158,14 @@ export type AppLocale = 'auto' | 'zh-CN' | 'en';
 
 export const VALID_LOCALES: AppLocale[] = ['auto', 'zh-CN', 'en'];
 
+export type DevtoolsTheme = 'auto' | 'light' | 'dark';
+
+export const VALID_DEVTOOLS_THEMES: DevtoolsTheme[] = ['auto', 'light', 'dark'];
+
 export interface AppConfig {
   globalEnabled: boolean;
   locale?: AppLocale;
+  devtoolsTheme?: DevtoolsTheme;
   loggingEnabled?: boolean;
   rules: InterceptRule[];
   groups: RuleGroup[];
@@ -234,6 +239,7 @@ export function createDefaultConfig(): AppConfig {
   return {
     globalEnabled: true,
     locale: 'auto',
+    devtoolsTheme: 'auto',
     loggingEnabled: true,
     rules: [],
     groups: [],
@@ -436,11 +442,19 @@ export function validateAndNormalizeConfig(
       ? (rawLocale as AppLocale)
       : 'auto';
 
+  const rawDevtoolsTheme = input.devtoolsTheme;
+  const devtoolsTheme: DevtoolsTheme =
+    typeof rawDevtoolsTheme === 'string' &&
+    VALID_DEVTOOLS_THEMES.includes(rawDevtoolsTheme as DevtoolsTheme)
+      ? (rawDevtoolsTheme as DevtoolsTheme)
+      : 'auto';
+
   return {
     ok: true,
     config: {
       globalEnabled: typeof input.globalEnabled === 'boolean' ? input.globalEnabled : true,
       locale,
+      devtoolsTheme,
       loggingEnabled:
         typeof input.loggingEnabled === 'boolean' ? input.loggingEnabled : true,
       rules: normalizedRules,

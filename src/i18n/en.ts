@@ -343,6 +343,10 @@ export const en = {
   'devtools.loadingResponse': 'Loading response content...',
   'devtools.noResponseBody': 'No response body available.',
   'devtools.binaryResponse': 'Binary or base64-encoded response ({mimeType}).',
+  'devtools.themeLabel': 'Theme',
+  'devtools.themeAuto': 'Auto (DevTools)',
+  'devtools.themeLight': 'Light',
+  'devtools.themeDark': 'Dark',
 } as const;
 
 export type I18nKey = keyof typeof en;

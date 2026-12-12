@@ -11,6 +11,7 @@ import {
   generateRuleId,
   type AppConfig,
   type AppLocale,
+  type DevtoolsTheme,
   type InterceptRule,
 } from '@/types/rule';
 
@@ -51,6 +52,14 @@ export function useInterceptorConfig() {
     const next = await updateConfig((prev) => ({
       ...prev,
       locale,
+    }));
+    setConfig(next);
+  }, []);
+
+  const setDevtoolsTheme = useCallback(async (devtoolsTheme: DevtoolsTheme) => {
+    const next = await updateConfig((prev) => ({
+      ...prev,
+      devtoolsTheme,
     }));
     setConfig(next);
   }, []);
@@ -155,6 +164,7 @@ export function useInterceptorConfig() {
     loading,
     setGlobalEnabled,
     setLocale,
+    setDevtoolsTheme,
     setLoggingEnabled,
     toggleRule,
     upsertRule,
