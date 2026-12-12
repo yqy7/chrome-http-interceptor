@@ -31,7 +31,7 @@
 ![拦截日志与诊断视图](./docs/screenshots/zh/intercept-logs.png)
 
 ### DevTools 网络监听面板（`HTTP Interceptor`）
-在 Chrome DevTools 中实时捕获页面 HTTP/HTTPS 请求（自动适配 Chrome 浅色/深色主题），直观展示已命中规则标记；可在任意请求头、响应头、Query 参数、请求体或响应体旁一键点击**修改 / 移除 / 重定向 / Mock / 创建规则**，自动跳转至 Options 工作台并预填新建规则草稿。
+在 Chrome DevTools 中实时捕获页面 HTTP/HTTPS 请求（自动适配 Chrome 浅色/深色主题），直观展示已命中规则标记；可在任意请求头、响应头、Query 参数、请求体或响应体旁一键点击**修改 / 移除 / 重定向 / Mock / 创建规则**，自动跳转至 Options 工作台并预填新建规则草稿。第三个 **Cookies** 标签可将选中请求实际发送的 Cookie 与当前 Cookie 存储并排对账，标记 `match` / `stale` / `missing` / `extra` 状态并给出 SameSite、Secure、Path、CHIPS 分区等可能原因；同时列出被调试页面的 Cookie，支持搜索、刷新、复制、编辑与删除。
 
 ![DevTools 网络监听面板](./docs/screenshots/zh/devtools-network.png)
 
@@ -51,7 +51,7 @@
 - **实时控制与配置管理**：全局拦截总开关、单条规则独立开关、**工作台侧边栏与 Popup 均支持拖拽调整规则优先级**（保留 `↑` / `↓` 按钮作为键盘与无障碍备用路径）、**Popup 与工作台内删除规则均提供二次确认**，以及配置 JSON 导入/导出。
 - **拖拽排序与安全删除**：拖动每行左侧的 `⋮⋮` 手柄即可排序，拖动过程中以蓝色插入线预览落点；在搜索过滤视图中拖拽时，会按真实 `config.rules` 下标映射，不会打乱被隐藏的规则。排序结果写入 `chrome.storage.local` 并立即重建 DNR 规则（`priority = 10000 - index`）。Popup 与工作台侧边栏每行的红色垃圾桶按钮都会打开带规则名称的二次确认层，未点击「删除」前不会执行删除，`Esc`、取消按钮或点击遮罩均可取消。
 - **Popup Cookie 管理（`cookies` 权限）**：Popup 新增「Cookie」切换页，可查看当前页面携带的 Cookie（名称、值、域名、路径、过期时间、`HttpOnly` / `Secure` / `SameSite`），支持即时搜索、超长值展开/折叠、逐值「显示/隐藏」眼睛按钮（便于截图脱敏）、复制值，以及新建 / 编辑 / 删除（删除需二次确认）。工具栏可将当前筛选结果批量复制为 `Cookie:` 请求头、JSON 或可直接执行的 `curl -b '...'` 命令，也可导出为 JSON / Netscape 文件，或从 `.json` / `.txt` 文件及粘贴文本导入（自动识别格式，写入前显示预览）；支持带条数确认的「删除全部」与「删除筛选结果」。分区 Cookie（CHIPS）会显示其顶层站点，编辑、重命名、导入和删除时均保留 `partitionKey`；新建表单可填充分区顶层站点，并会自动启用 `Secure`（同时提示建议 `SameSite=None`）。`cookies` 权限仅用于通过 `chrome.cookies` 在本地读取和修改 Cookie，不会上传任何数据。
-- **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。每个请求头、响应头与 Query 参数行还提供紧凑的 **复制** 菜单，可只复制值或复制完整的 `Name: Value` 一行，复制成功后短暂显示「已复制」；剪贴板被拦截时会提示手动选择文本复制。
+- **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。每个请求头、响应头与 Query 参数行还提供紧凑的 **复制** 菜单，可只复制值或复制完整的 `Name: Value` 一行，复制成功后短暂显示「已复制」；剪贴板被拦截时会提示手动选择文本复制。第三个 **Cookies** 标签会把选中请求的 `Cookie` 请求头与同一 URL 下 `chrome.cookies.getAll` 的结果对账，逐项标记为 **一致**、**已变更 (stale)**、**应发未发 (missing)**（附带 SameSite / Secure / Path / CHIPS 分区等可能原因）或 **已不存在 (extra)**；命中规则且改写了 `Cookie` 请求头的条目会显示 **被规则改写** 徽标，点击规则名可直接在 Options 工作台打开该规则；下方页面 Cookie 表格支持搜索、刷新、复制值、编辑（保留 `partitionKey`）与二次确认删除。
 - **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）；支持将当前筛选结果导出为自包含 JSON（含 `schemaVersion`、导出时间、扩展版本与每条的生效动作/状态码/诊断信息），文本请求体/响应体超过 32 KiB 时截断并标记 `truncated`，二进制内容绝不 base64 内嵌。清空日志同样需要二次确认：确认层会显示当前日志总条数，未点击「清空」前不会删除任何记录，`Esc`、取消按钮或点击遮罩均可取消。
 - **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
 - **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，内置 **CodeMirror 6**（JSON / JavaScript 语法高亮与统一浅色编辑体验），通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
@@ -64,6 +64,7 @@
 3. **一键预填新建规则工作流**：点击左侧请求即可在右侧查看 **标头（Headers）**、**载荷（Payload）**（Query 参数与请求体）及 **响应（Response）**（选中时按需读取）。点击顶部的**创建规则 / 替换 URL / Mock 响应 / 修改状态码**，或任意请求头、响应头、Query 参数旁的**修改 / 移除**按钮，扩展会自动打开或聚焦 Options 工作台（`options.html`），并**仅预填到未保存的新建规则草稿状态**（绝不自动落盘），核对后点击保存即可生效。每个请求头、响应头与 Query 参数行还带有 **复制** 菜单，可只复制值或复制完整的 `Name: Value` 行。
 4. **三端联动浅色 / 深色主题**：可在 Options 工作台或 DevTools 面板顶栏随时切换 `自动 / 浅色 / 深色`（`Auto / Light / Dark`），配置实时同步至 `chrome.storage.local`，**Options、Popup 与 DevTools 三个界面立即联动切换**（`自动`模式下 DevTools 优先跟随 Chrome DevTools 主题，Options/Popup 跟随系统 `prefers-color-scheme`）。
 5. **资源预览与一键导出（零新增权限）**：在请求详情顶栏支持一键 **复制 URL**、**复制 cURL** 与 **保存响应**；在 **响应（Response）** Tab 中可直接渲染 PNG/JPG/WebP/GIF/ICO/SVG 图片预览（展示像素尺寸与 SVG 预览/源码切换）；切换到顶部 **资源预览（Assets）** 视图可按图片/JSON/脚本/样式/字体分类浏览已捕获资源，支持单文件保存与多选批量导出为标准 `.zip` 压缩包；压缩包根目录会自动附带 `manifest.json` 清单，记录每个文件的路径、URL、方法、状态码、MIME、大小与命中规则信息，使导出包自包含、可追溯。
+6. **Cookies 标签 —— 请求 ↔ Cookie 存储对账**：切换到 **Cookies** 标签，即可把选中请求的 `Cookie` 请求头与同一 URL 下当前存储的 Cookie 并排比较。每个 Cookie 会被标记为 **一致**、**已变更 (stale)**、**应发未发 (missing)**（以琥珀色高亮，并给出 `Secure`、`SameSite`、`Path`、CHIPS 分区不匹配等可能原因）或 **已不存在 (extra)**。若 `Cookie` 请求头被匹配规则改写，相关条目会额外显示 **被规则改写** 徽标，点击规则名即可在 Options 工作台打开该规则。下方页面 Cookie 表格始终展示被调试页面的 Cookie，支持搜索、刷新、复制值、编辑（保留 `partitionKey`）以及二次确认删除。
 
 ## 技术架构
 
@@ -91,7 +92,7 @@ src/
 ├── core/
 │   ├── matcher/                  # URL 与 HTTP Method 匹配引擎
 │   ├── body/                     # Body 改写引擎（replace / json-merge / json-path）
-│   ├── cookies/                  # Popup Cookie 管理数据层（chrome.cookies）
+│   ├── cookies/                  # Cookie 管理 + DevTools 对账数据层（chrome.cookies）
 │   ├── dnr/                      # 业务规则 -> declarativeNetRequest 编译器
 │   ├── rules/                    # 纯函数规则列表操作（拖拽重排 / 删除）
 │   ├── storage/                  # chrome.storage.local 持久化与导入导出

@@ -22,6 +22,7 @@ import {
   Check,
   ListFilter,
   Ban,
+  Cookie,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CodeEditor } from '@/components/CodeEditor';
@@ -29,6 +30,7 @@ import { detectJsonOrTextLanguage } from '@/components/codeEditorUtils';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { FieldCopyButton } from './FieldCopyButton';
+import { CookiesView } from './CookiesView';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useI18n } from '@/i18n/useI18n';
@@ -61,7 +63,7 @@ import {
 } from '@/core/devtools/export';
 import type { InterceptRule } from '@/types/rule';
 
-type MainView = 'requests' | 'assets';
+type MainView = 'requests' | 'assets' | 'cookies';
 type ResourceFilter = 'all' | 'xhr' | 'doc' | 'js' | 'css' | 'img' | 'other';
 type AssetFilter = 'all' | 'image' | 'json' | 'script' | 'stylesheet' | 'font' | 'other';
 type DetailTab = 'headers' | 'payload' | 'response';
@@ -183,6 +185,7 @@ export function App() {
   const [mainView, setMainView] = useState<MainView>('requests');
   const [requests, setRequests] = useState<CapturedNetworkRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inspectedUrl, setInspectedUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(true);
   const [preserveLog, setPreserveLog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -195,6 +198,21 @@ export function App() {
   const [actionFeedback, setActionFeedback] = useState<Record<string, string>>({});
   const [exportingZip, setExportingZip] = useState(false);
   const [zipNotice, setZipNotice] = useState<string | null>(null);
+
+  const refreshInspectedUrl = useCallback(async (): Promise<string | null> => {
+    const url = await readInspectedSourceUrl();
+    setInspectedUrl(url);
+    return url;
+  }, []);
+
+  useEffect(() => {
+    void refreshInspectedUrl();
+  }, [refreshInspectedUrl]);
+
+  useEffect(() => {
+    if (mainView !== 'cookies') return;
+    void refreshInspectedUrl();
+  }, [mainView, refreshInspectedUrl]);
 
   const isRecordingRef = useRef(isRecording);
   isRecordingRef.current = isRecording;
@@ -229,6 +247,7 @@ export function App() {
     };
 
     const handleNavigated = () => {
+      void refreshInspectedUrl();
       if (preserveLogRef.current) return;
       harEntriesRef.current.clear();
       setRequests([]);
@@ -242,7 +261,7 @@ export function App() {
       networkApi.onRequestFinished.removeListener(handleRequestFinished);
       networkApi.onNavigated.removeListener(handleNavigated);
     };
-  }, []);
+  }, [refreshInspectedUrl]);
 
   const selectedRequest = useMemo(
     () => requests.find((item) => item.id === selectedId) ?? null,
@@ -615,6 +634,12 @@ export function App() {
     chrome.runtime.openOptionsPage();
   }, []);
 
+  const openRuleInOptions = useCallback((ruleId: string) => {
+    const optionsUrl = chrome.runtime.getURL('/options.html');
+    const target = `${optionsUrl}?ruleId=${encodeURIComponent(ruleId)}`;
+    void chrome.tabs.create({ url: target });
+  }, []);
+
   const jumpToWorkbenchWithIntent = useCallback(
     async (req: CapturedNetworkRequest, intent: EditRuleIntent) => {
       const payload = buildRuleDraftFromNetworkEntry(req, intent);
@@ -675,6 +700,18 @@ export function App() {
               <ImageIcon className="h-3 w-3" />
               <span>{t('devtools.viewAssets')}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setMainView('cookies')}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                mainView === 'cookies'
+                  ? 'bg-indigo-600 text-white dark:bg-[#1a73e8]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-[#9aa0a6] dark:hover:text-[#e8eaed]'
+              }`}
+            >
+              <Cookie className="h-3 w-3" />
+              <span>{t('devtools.viewCookies')}</span>
+            </button>
           </div>
 
           <button
@@ -715,16 +752,18 @@ export function App() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('devtools.searchPlaceholder')}
-              className="w-56 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8]"
-            />
-          </div>
+          {mainView !== 'cookies' && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('devtools.searchPlaceholder')}
+                className="w-56 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8]"
+              />
+            </div>
+          )}
 
           {mainView === 'requests' && (
             <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 dark:border-[#3c4043] dark:bg-[#202124]">
@@ -769,7 +808,16 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      {mainView === 'assets' ? (
+      {mainView === 'cookies' ? (
+        <CookiesView
+          t={t}
+          pageUrl={inspectedUrl}
+          selectedRequest={selectedRequest}
+          rules={config.rules}
+          onOpenRule={openRuleInOptions}
+          onRefreshPageUrl={refreshInspectedUrl}
+        />
+      ) : mainView === 'assets' ? (
         <div className="flex min-h-0 flex-1 flex-col bg-white dark:bg-[#202124]">
           {/* Assets Sub-Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
