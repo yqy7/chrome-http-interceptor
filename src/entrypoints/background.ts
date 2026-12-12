@@ -1,4 +1,5 @@
 import { compileRulesToDnr } from '@/core/dnr';
+import { registerCookieGuard } from '@/core/cookies/guard';
 import {
   FRAME_MSG_GET,
   FRAME_MSG_REPORT,
@@ -166,6 +167,9 @@ async function syncFromStorage(): Promise<void> {
 
 export default defineBackground(() => {
   void syncFromStorage();
+  // Top-level registration keeps protection/blocking alive when the MV3
+  // service worker is woken by a cookie change.
+  registerCookieGuard();
 
   chrome.runtime.onInstalled.addListener(() => {
     void syncFromStorage();
