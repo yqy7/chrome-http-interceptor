@@ -563,7 +563,12 @@ export const en = {
   'devtools.assetsSkippedNotice': 'Exported ZIP; skipped {count} item(s) with no response content.',
   'devtools.assetsInspect': 'Inspect',
   'devtools.assetsSaveFile': 'Save',
-  'devtools.viewCookies': 'Cookies',
+  'devtools.viewCookies': 'Cookie Check',
+  'devtools.cookiesHelpLabel': 'About cookie check',
+  'devtools.cookiesHelpHint':
+    'Left: cookies the request actually sent (snapshot). Right: cookies stored now. Status: Match / Changed (overwritten after the request) / Expected but missing (blocked by SameSite, Secure, Path, or partition) / No longer stored (deleted or added after the request).',
+  'devtools.cookiesSectionCollapse': 'Collapse section',
+  'devtools.cookiesSectionExpand': 'Expand section',
   'devtools.cookiesReconcileTitle': 'Cookies sent by this request ({count})',
   'devtools.cookiesSelectRequest':
     'Select a request in the Requests tab to reconcile the cookies it sent.',

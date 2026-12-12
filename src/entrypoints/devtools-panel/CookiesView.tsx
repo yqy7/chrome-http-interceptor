@@ -8,6 +8,8 @@ import {
 } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   ExternalLink,
   Pencil,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FrameOriginSelect } from '@/components/FrameOriginSelect';
+import { HelpTip } from '@/components/HelpTip';
 import {
   type CookieSameSite,
   type DisplayCookie,
@@ -41,6 +44,14 @@ import {
   reconcileRequestCookies,
 } from '@/core/cookies/reconcile';
 import { normalizePartitionTopLevelSite } from '@/core/cookies/serialize';
+import {
+  COOKIE_SECTIONS_STORAGE_KEY,
+  DEFAULT_COOKIE_SECTION_STATE,
+  readCookieSectionState,
+  writeCookieSectionState,
+  type CookieSectionId,
+  type CookieSectionState,
+} from '@/core/devtools/cookieSections';
 import type { CapturedNetworkRequest } from '@/core/devtools/types';
 import {
   FRAME_MSG_GET,
@@ -244,6 +255,48 @@ export function CookiesView({
   } | null>(null);
 
   const feedbackTimer = useRef<number | null>(null);
+
+  const [sectionState, setSectionState] = useState<CookieSectionState>(
+    DEFAULT_COOKIE_SECTION_STATE,
+  );
+
+  // Restore the last collapsed/expanded state of both sections.
+  useEffect(() => {
+    let cancelled = false;
+    void chrome.storage.local
+      .get(COOKIE_SECTIONS_STORAGE_KEY)
+      .then((result) => {
+        if (cancelled) return;
+        setSectionState(
+          readCookieSectionState(result[COOKIE_SECTIONS_STORAGE_KEY]),
+        );
+      })
+      .catch(() => {
+        // Storage unavailable; keep the default expanded state.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleSection = useCallback(
+    (section: CookieSectionId) => {
+      const next = writeCookieSectionState(
+        sectionState,
+        section,
+        !sectionState[section],
+      );
+      setSectionState(next);
+      // Persistence is best-effort; the in-memory state still applies.
+      void Promise.resolve(
+        chrome.storage.local.set({ [COOKIE_SECTIONS_STORAGE_KEY]: next }),
+      ).catch(() => {});
+    },
+    [sectionState],
+  );
+
+  const requestSectionExpanded = sectionState.request;
+  const pageSectionExpanded = sectionState.page;
 
   const showFeedback = useCallback((message: string, ok = true) => {
     setFeedback({ message, ok });
@@ -529,13 +582,24 @@ export function CookiesView({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* Request reconciliation */}
         <section className="border-b border-slate-200 dark:border-[#3c4043]">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 px-4 py-2 dark:bg-[#292a2d]/60">
+          <div
+            onClick={() => toggleSection('request')}
+            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-slate-50/60 px-4 py-2 dark:bg-[#292a2d]/60"
+          >
             <div className="min-w-0">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
-                {t('devtools.cookiesReconcileTitle', {
-                  count: sentCookies.length,
-                })}
-              </h2>
+              <div className="flex items-center gap-1">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
+                  {t('devtools.cookiesReconcileTitle', {
+                    count: sentCookies.length,
+                  })}
+                </h2>
+                <span onClick={(event) => event.stopPropagation()}>
+                  <HelpTip
+                    hint={t('devtools.cookiesHelpHint')}
+                    label={t('devtools.cookiesHelpLabel')}
+                  />
+                </span>
+              </div>
               {selectedRequest && (
                 <p
                   className="mt-0.5 truncate font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
@@ -545,55 +609,90 @@ export function CookiesView({
                 </p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={reloadRequest}
-              disabled={!selectedRequest || requestLoading || !requestTarget.url}
-              aria-label={t('devtools.cookiesRefreshReconcile')}
-              title={t('devtools.cookiesRefreshReconcile')}
-              className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+            <div
+              className="flex shrink-0 items-center gap-1"
+              onClick={(event) => event.stopPropagation()}
             >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${requestLoading ? 'animate-spin' : ''}`}
-              />
-            </button>
+              <button
+                type="button"
+                onClick={reloadRequest}
+                disabled={!selectedRequest || requestLoading || !requestTarget.url}
+                aria-label={t('devtools.cookiesRefreshReconcile')}
+                title={t('devtools.cookiesRefreshReconcile')}
+                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${requestLoading ? 'animate-spin' : ''}`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleSection('request')}
+                aria-expanded={requestSectionExpanded}
+                aria-label={
+                  requestSectionExpanded
+                    ? t('devtools.cookiesSectionCollapse')
+                    : t('devtools.cookiesSectionExpand')
+                }
+                title={
+                  requestSectionExpanded
+                    ? t('devtools.cookiesSectionCollapse')
+                    : t('devtools.cookiesSectionExpand')
+                }
+                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+              >
+                {requestSectionExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
           </div>
 
-          {!selectedRequest ? (
-            <CenteredHint>{t('devtools.cookiesSelectRequest')}</CenteredHint>
-          ) : !requestTarget.url ? (
-            <CenteredHint>{t('devtools.cookiesRequestUnsupported')}</CenteredHint>
-          ) : requestLoading ? (
-            <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
-          ) : requestError ? (
-            <CenteredHint title={t('devtools.cookiesRequestError')}>
-              <span className="break-all font-mono text-[10px]">
-                {requestError}
-              </span>
-            </CenteredHint>
-          ) : (
+          {requestSectionExpanded && (
             <>
-              {sentCookies.length === 0 && (
-                <p className="px-4 pt-3 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
-                  {t('devtools.cookiesNoCookieHeader')}
-                </p>
-              )}
-              {ruleChangedEntries && (
-                <p className="mx-4 mt-2 rounded border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
-                  {t('devtools.cookiesRuleModifiedBanner', {
-                    count: ruleChangedRuleCount,
-                  })}
-                </p>
-              )}
-              {reconciled.length === 0 ? (
-                <CenteredHint>{t('devtools.cookiesRequestEmpty')}</CenteredHint>
+              {!selectedRequest ? (
+                <CenteredHint>{t('devtools.cookiesSelectRequest')}</CenteredHint>
+              ) : !requestTarget.url ? (
+                <CenteredHint>
+                  {t('devtools.cookiesRequestUnsupported')}
+                </CenteredHint>
+              ) : requestLoading ? (
+                <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
+              ) : requestError ? (
+                <CenteredHint title={t('devtools.cookiesRequestError')}>
+                  <span className="break-all font-mono text-[10px]">
+                    {requestError}
+                  </span>
+                </CenteredHint>
               ) : (
-                <ReconcileTable
-                  t={t}
-                  entries={reconciled}
-                  ruleModifications={ruleModifications}
-                  onOpenRule={onOpenRule}
-                />
+                <>
+                  {sentCookies.length === 0 && (
+                    <p className="px-4 pt-3 text-[11px] text-slate-500 dark:text-[#9aa0a6]">
+                      {t('devtools.cookiesNoCookieHeader')}
+                    </p>
+                  )}
+                  {ruleChangedEntries && (
+                    <p className="mx-4 mt-2 rounded border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
+                      {t('devtools.cookiesRuleModifiedBanner', {
+                        count: ruleChangedRuleCount,
+                      })}
+                    </p>
+                  )}
+                  {reconciled.length === 0 ? (
+                    <CenteredHint>
+                      {t('devtools.cookiesRequestEmpty')}
+                    </CenteredHint>
+                  ) : (
+                    <ReconcileTable
+                      t={t}
+                      entries={reconciled}
+                      ruleModifications={ruleModifications}
+                      onOpenRule={onOpenRule}
+                    />
+                  )}
+                </>
               )}
             </>
           )}
@@ -601,25 +700,33 @@ export function CookiesView({
 
         {/* Page cookies */}
         <section>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
+          <div
+            onClick={() => toggleSection('page')}
+            className="flex cursor-pointer flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60"
+          >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                 {t('devtools.cookiesPageTitle', {
                   count: filteredPageCookies.length,
                 })}
               </h2>
-              <FrameOriginSelect
-                t={t}
-                origins={frameOrigins}
-                value={selectedOrigin}
-                onChange={handleSelectOrigin}
-                disabled={framesLoading || !pageTarget.url}
-                highlight={
-                  autoFollowedOrigin !== null &&
-                  autoFollowedOrigin === selectedOrigin
-                }
-                className="w-[280px] max-w-full"
-              />
+              <div
+                className="min-w-0"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <FrameOriginSelect
+                  t={t}
+                  origins={frameOrigins}
+                  value={selectedOrigin}
+                  onChange={handleSelectOrigin}
+                  disabled={framesLoading || !pageTarget.url}
+                  highlight={
+                    autoFollowedOrigin !== null &&
+                    autoFollowedOrigin === selectedOrigin
+                  }
+                  className="w-[280px] max-w-full"
+                />
+              </div>
               {autoFollowedOrigin !== null &&
                 autoFollowedOrigin === selectedOrigin && (
                   <span className="shrink-0 rounded bg-indigo-50 px-1 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
@@ -627,7 +734,10 @@ export function CookiesView({
                   </span>
                 )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div
+              className="flex items-center gap-1.5"
+              onClick={(event) => event.stopPropagation()}
+            >
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400 dark:text-[#9aa0a6]" />
                 <input
@@ -652,35 +762,65 @@ export function CookiesView({
                   className={`h-3.5 w-3.5 ${pageLoading ? 'animate-spin' : ''}`}
                 />
               </button>
+              <button
+                type="button"
+                onClick={() => toggleSection('page')}
+                aria-expanded={pageSectionExpanded}
+                aria-label={
+                  pageSectionExpanded
+                    ? t('devtools.cookiesSectionCollapse')
+                    : t('devtools.cookiesSectionExpand')
+                }
+                title={
+                  pageSectionExpanded
+                    ? t('devtools.cookiesSectionCollapse')
+                    : t('devtools.cookiesSectionExpand')
+                }
+                className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+              >
+                {pageSectionExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
           </div>
 
-          {pageTarget.reason === 'missing' ? (
-            <CenteredHint title={t('devtools.cookiesMissingUrlTitle')}>
-              {t('devtools.cookiesMissingUrlDesc')}
-            </CenteredHint>
-          ) : pageTarget.reason === 'unsupported' ? (
-            <CenteredHint title={t('devtools.cookiesUnsupportedTitle')}>
-              {t('devtools.cookiesUnsupportedDesc')}
-            </CenteredHint>
-          ) : pageLoading ? (
-            <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
-          ) : pageError ? (
-            <CenteredHint title={t('devtools.cookiesLoadError')}>
-              <span className="break-all font-mono text-[10px]">{pageError}</span>
-            </CenteredHint>
-          ) : pageCookies.length === 0 ? (
-            <CenteredHint>{t('devtools.cookiesPageEmpty')}</CenteredHint>
-          ) : filteredPageCookies.length === 0 ? (
-            <CenteredHint>{t('devtools.cookiesPageEmptySearch')}</CenteredHint>
-          ) : (
-            <PageCookieTable
-              t={t}
-              cookies={filteredPageCookies}
-              onCopy={(value) => void handleCopy(value)}
-              onEdit={(cookie) => setEditTarget(cookie)}
-              onDelete={(cookie) => setDeleteTarget(cookie)}
-            />
+          {pageSectionExpanded && (
+            <>
+              {pageTarget.reason === 'missing' ? (
+                <CenteredHint title={t('devtools.cookiesMissingUrlTitle')}>
+                  {t('devtools.cookiesMissingUrlDesc')}
+                </CenteredHint>
+              ) : pageTarget.reason === 'unsupported' ? (
+                <CenteredHint title={t('devtools.cookiesUnsupportedTitle')}>
+                  {t('devtools.cookiesUnsupportedDesc')}
+                </CenteredHint>
+              ) : pageLoading ? (
+                <CenteredHint>{t('devtools.cookiesLoading')}</CenteredHint>
+              ) : pageError ? (
+                <CenteredHint title={t('devtools.cookiesLoadError')}>
+                  <span className="break-all font-mono text-[10px]">
+                    {pageError}
+                  </span>
+                </CenteredHint>
+              ) : pageCookies.length === 0 ? (
+                <CenteredHint>{t('devtools.cookiesPageEmpty')}</CenteredHint>
+              ) : filteredPageCookies.length === 0 ? (
+                <CenteredHint>
+                  {t('devtools.cookiesPageEmptySearch')}
+                </CenteredHint>
+              ) : (
+                <PageCookieTable
+                  t={t}
+                  cookies={filteredPageCookies}
+                  onCopy={(value) => void handleCopy(value)}
+                  onEdit={(cookie) => setEditTarget(cookie)}
+                  onDelete={(cookie) => setDeleteTarget(cookie)}
+                />
+              )}
+            </>
           )}
         </section>
       </div>
