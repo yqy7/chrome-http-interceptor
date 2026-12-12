@@ -226,7 +226,7 @@ export default function App() {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
-                              dispatchDelete({ type: 'request', rule });
+                              dispatchDelete({ type: 'request', item: rule });
                             }}
                             aria-label={t('popup.deleteRuleAria', {
                               name: rule.name,
@@ -278,16 +278,16 @@ export default function App() {
       </footer>
 
       <ConfirmDialog
-        open={deleteState.pendingRule !== null}
+        open={deleteState.pending !== null}
         title={t('popup.deleteConfirmTitle')}
         description={t('popup.deleteConfirmDesc', {
-          name: deleteState.pendingRule?.name ?? '',
+          name: deleteState.pending?.name ?? '',
         })}
         confirmLabel={t('popup.deleteConfirm')}
         cancelLabel={t('popup.deleteCancel')}
         onCancel={() => dispatchDelete({ type: 'cancel' })}
         onConfirm={() => {
-          const rule = deleteState.pendingRule;
+          const rule = deleteState.pending;
           dispatchDelete({ type: 'confirm' });
           if (rule) void deleteRule(rule.id);
         }}

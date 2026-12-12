@@ -55,7 +55,7 @@ interface RuleSidebarProps {
     position: DropPosition,
   ) => void;
   onDuplicateRule: (id: string) => void;
-  onDeleteRule: (id: string) => void;
+  onRequestDeleteRule: (id: string) => void;
   onImportConfig: (next: AppConfig) => void;
 }
 
@@ -79,7 +79,7 @@ export function RuleSidebar({
   onToggleRule,
   onReorderRule,
   onDuplicateRule,
-  onDeleteRule,
+  onRequestDeleteRule,
   onImportConfig,
 }: RuleSidebarProps) {
   const [search, setSearch] = useState('');
@@ -392,8 +392,9 @@ export function RuleSidebar({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteRule(rule.id)}
+                        onClick={() => onRequestDeleteRule(rule.id)}
                         title={t('sidebar.delete')}
+                        aria-label={t('popup.deleteRuleAria', { name: rule.name })}
                         className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:text-[#9aa0a6] dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
                       >
                         <Trash2 className="h-3 w-3" />

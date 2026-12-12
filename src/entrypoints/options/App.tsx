@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Plus, Shield } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import {
   clearPendingRuleDraft,
   getPendingRuleDraft,
@@ -16,6 +24,10 @@ import { InterceptLogsView } from './components/InterceptLogsView';
 import { RuleEditor } from './components/RuleEditor';
 import { RuleSidebar } from './components/RuleSidebar';
 import { UnsavedChangesModal } from './components/UnsavedChangesModal';
+import {
+  createOptionsDeleteConfirmState,
+  optionsDeleteConfirmReducer,
+} from './deleteConfirm';
 import { resolveGuardedTransition } from './draftState';
 
 function clearNewRuleUrlMarkers(): void {
@@ -76,6 +88,11 @@ export default function App() {
   const [draftInitialTab, setDraftInitialTab] = useState<OptionsEditorTab>('request');
   const [isEditorDirty, setIsEditorDirty] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const [deleteState, dispatchDelete] = useReducer(
+    optionsDeleteConfirmReducer,
+    undefined,
+    createOptionsDeleteConfirmState,
+  );
   const handledUrlAction = useRef(false);
 
   // Protect browser tab close / refresh when unsaved edits exist
@@ -259,7 +276,7 @@ export default function App() {
     });
   };
 
-  const handleDeleteRule = async (id: string) => {
+  const performDeleteRule = async (id: string) => {
     const wasEditingSelectedRule = draftNewRule === null && selectedRuleId === id;
     await deleteRule(id);
     if (selectedRuleId === id) {
@@ -269,6 +286,18 @@ export default function App() {
     // dirty draft that would keep triggering the unsaved-changes guard.
     if (wasEditingSelectedRule) {
       setIsEditorDirty(false);
+    }
+  };
+
+  const requestDeleteRule = (id: string) => {
+    dispatchDelete({ type: 'request', item: id });
+  };
+
+  const confirmDeleteRule = () => {
+    const id = deleteState.pending;
+    dispatchDelete({ type: 'confirm' });
+    if (id !== null) {
+      void performDeleteRule(id);
     }
   };
 
@@ -289,6 +318,11 @@ export default function App() {
   }
 
   const activeEditorRule = draftNewRule ?? selectedRule;
+
+  const pendingDeleteRule =
+    deleteState.pending === null
+      ? null
+      : (config.rules.find((rule) => rule.id === deleteState.pending) ?? null);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-100 dark:bg-[#202124]">
@@ -324,7 +358,7 @@ export default function App() {
           void reorderRule(sourceId, targetId, position)
         }
         onDuplicateRule={handleDuplicateRule}
-        onDeleteRule={(id) => void handleDeleteRule(id)}
+        onRequestDeleteRule={requestDeleteRule}
         onImportConfig={(next) => {
           runWithDirtyGuard(() => {
             setDraftNewRule(null);
@@ -389,6 +423,19 @@ export default function App() {
           act?.();
         }}
         t={t}
+      />
+
+      <ConfirmDialog
+        open={deleteState.pending !== null}
+        size="md"
+        title={t('popup.deleteConfirmTitle')}
+        description={t('popup.deleteConfirmDesc', {
+          name: pendingDeleteRule?.name ?? '',
+        })}
+        confirmLabel={t('popup.deleteConfirm')}
+        cancelLabel={t('popup.deleteCancel')}
+        onCancel={() => dispatchDelete({ type: 'cancel' })}
+        onConfirm={confirmDeleteRule}
       />
     </div>
   );

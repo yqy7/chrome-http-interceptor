@@ -15,13 +15,13 @@ describe('Popup delete confirmation state', () => {
 
   it('does not delete anything before the user confirms', () => {
     const initial = createDeleteConfirmState();
-    expect(initial.pendingRule).toBeNull();
+    expect(initial.pending).toBeNull();
 
     const requested = deleteConfirmReducer(initial, {
       type: 'request',
-      rule: rules[1]!,
+      item: rules[1]!,
     });
-    expect(requested.pendingRule?.id).toBe('r2');
+    expect(requested.pending?.id).toBe('r2');
     // No deletion is performed by requesting; the rule list is unchanged.
     expect(rules.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
   });
@@ -29,20 +29,20 @@ describe('Popup delete confirmation state', () => {
   it('cancelling clears the pending rule without deleting it', () => {
     const requested = deleteConfirmReducer(createDeleteConfirmState(), {
       type: 'request',
-      rule: rules[0]!,
+      item: rules[0]!,
     });
     const cancelled = deleteConfirmReducer(requested, { type: 'cancel' });
-    expect(cancelled.pendingRule).toBeNull();
+    expect(cancelled.pending).toBeNull();
     expect(rules.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
   });
 
   it('confirming clears the pending rule and deletes only that rule, keeping order', () => {
     const requested = deleteConfirmReducer(createDeleteConfirmState(), {
       type: 'request',
-      rule: rules[1]!,
+      item: rules[1]!,
     });
     const confirmed = deleteConfirmReducer(requested, { type: 'confirm' });
-    expect(confirmed.pendingRule).toBeNull();
+    expect(confirmed.pending).toBeNull();
 
     const remaining = removeById(rules, 'r2');
     expect(remaining.map((r) => r.id)).toEqual(['r1', 'r3']);
