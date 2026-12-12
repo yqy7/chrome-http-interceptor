@@ -51,6 +51,11 @@ export const en = {
 
   // Cookie Manager
   'cookie.noSite': 'No active site',
+  'cookie.sourceLabel': 'Source',
+  'cookie.sourceTopLevel': 'Main page',
+  'cookie.sourceIframe': 'iframe',
+  'cookie.sourceCrossSite': 'Cross-site',
+  'cookie.sourceNoFrames': 'No iframes detected on this page',
   'cookie.searchPlaceholder': 'Filter cookies...',
   'cookie.refreshTitle': 'Refresh cookies',
   'cookie.copy': 'Copy',
@@ -588,6 +593,8 @@ export const en = {
   'devtools.cookiesReasonDomainMismatch': 'Domain does not match the request',
   'devtools.cookiesReasonNotSent': 'Not present in the request header',
   'devtools.cookiesPageTitle': 'Cookies for this page ({count})',
+  'devtools.cookiesSourceAutoFollow':
+    'Source auto-followed the selected request origin',
   'devtools.cookiesSearchPlaceholder': 'Filter cookies...',
   'devtools.cookiesRefresh': 'Refresh cookies',
   'devtools.cookiesRefreshReconcile': 'Refresh reconciliation',

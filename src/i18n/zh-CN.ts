@@ -51,6 +51,11 @@ export const zhCN: I18nDictionary = {
 
   // Cookie Manager
   'cookie.noSite': '无活动站点',
+  'cookie.sourceLabel': '来源',
+  'cookie.sourceTopLevel': '主页面',
+  'cookie.sourceIframe': 'iframe',
+  'cookie.sourceCrossSite': '跨站',
+  'cookie.sourceNoFrames': '当前页面未检测到 iframe',
   'cookie.searchPlaceholder': '筛选 Cookie...',
   'cookie.refreshTitle': '刷新 Cookie',
   'cookie.copy': '复制',
@@ -579,6 +584,7 @@ export const zhCN: I18nDictionary = {
   'devtools.cookiesReasonDomainMismatch': 'Domain 与请求不匹配',
   'devtools.cookiesReasonNotSent': '未出现在请求头中',
   'devtools.cookiesPageTitle': '当前页面 Cookie（{count} 条）',
+  'devtools.cookiesSourceAutoFollow': '来源已自动跟随选中请求的 origin',
   'devtools.cookiesSearchPlaceholder': '筛选 Cookie...',
   'devtools.cookiesRefresh': '刷新 Cookie',
   'devtools.cookiesRefreshReconcile': '刷新对账',

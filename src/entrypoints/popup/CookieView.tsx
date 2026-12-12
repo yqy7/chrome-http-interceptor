@@ -16,7 +16,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  Globe,
   Pencil,
   Plus,
   RefreshCw,
@@ -26,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FrameOriginSelect } from '@/components/FrameOriginSelect';
 import { HelpTip } from '@/components/HelpTip';
 import {
   createPendingConfirmState,
@@ -62,6 +62,13 @@ import {
   serializeCookiesAsNetscape,
 } from '@/core/cookies/serialize';
 import { triggerBlobDownload } from '@/core/download';
+import {
+  FRAME_MSG_GET,
+  groupFramesByOrigin,
+  pickFrameOrigin,
+  type FrameInfo,
+  type FrameOrigin,
+} from '@/core/frames';
 import type { I18nKey } from '@/i18n';
 import { COOKIE_FIELD_HINTS } from './cookieFieldHints';
 import { CookieImportDialog } from './CookieImportDialog';
@@ -165,7 +172,11 @@ function Badge({ children }: { children: ReactNode }) {
 }
 
 export function CookieView({ t }: CookieViewProps) {
-  const [cookieUrl, setCookieUrl] = useState<string | null>(null);
+  const [pageUrl, setPageUrl] = useState<string | null>(null);
+  const [origins, setOrigins] = useState<FrameOrigin[]>([]);
+  const [selectedOrigin, setSelectedOrigin] = useState<string | null>(null);
+  const [framesLoading, setFramesLoading] = useState(true);
+  const [framesReady, setFramesReady] = useState(false);
   const [urlFailure, setUrlFailure] = useState<'missing' | 'unsupported' | null>(
     null,
   );
@@ -235,12 +246,13 @@ export function CookieView({ t }: CookieViewProps) {
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [copyOpen, exportOpen, deleteOpen]);
 
+  // Enumerate the active tab and the frame origins reported by its content scripts.
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
-      setLoading(true);
-      setError(null);
+      setFramesLoading(true);
+      setFramesReady(false);
       setUrlFailure(null);
       try {
         const tabs = await chrome.tabs.query({
@@ -249,30 +261,53 @@ export function CookieView({ t }: CookieViewProps) {
         });
         if (cancelled) return;
 
-        const target = getCookieUrl(tabs[0]?.url);
+        const tab = tabs[0];
+        const target = getCookieUrl(tab?.url);
         if (!target.url) {
-          setCookieUrl(null);
+          setPageUrl(null);
+          setOrigins([]);
+          setSelectedOrigin(null);
           setUrlFailure(target.reason);
           setCookies([]);
           return;
         }
 
-        setCookieUrl(target.url);
-        const listed = await listCookies(target.url);
-        if (cancelled) return;
-        if (listed.ok) {
-          setCookies(listed.cookies);
-        } else {
-          setCookies([]);
-          setError(listed.error);
+        setPageUrl(target.url);
+
+        let frames: FrameInfo[] = [];
+        if (tab?.id !== undefined) {
+          try {
+            const response = (await chrome.runtime.sendMessage({
+              type: FRAME_MSG_GET,
+              tabId: tab.id,
+            })) as { frames?: unknown } | undefined;
+            if (Array.isArray(response?.frames)) {
+              frames = response.frames as FrameInfo[];
+            }
+          } catch {
+            // Background unavailable; fall back to the top-level origin.
+          }
         }
+        if (cancelled) return;
+
+        const grouped = groupFramesByOrigin(frames, target.url);
+        setOrigins(grouped);
+        setSelectedOrigin((previous) =>
+          pickFrameOrigin(grouped, previous)?.origin ?? null,
+        );
       } catch (err) {
         if (!cancelled) {
+          setPageUrl(null);
+          setOrigins([]);
+          setSelectedOrigin(null);
           setCookies([]);
           setError(toErrorMessage(err));
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setFramesLoading(false);
+          setFramesReady(true);
+        }
       }
     };
 
@@ -281,6 +316,45 @@ export function CookieView({ t }: CookieViewProps) {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  const selectedFrame = useMemo(
+    () => pickFrameOrigin(origins, selectedOrigin),
+    [origins, selectedOrigin],
+  );
+  const cookieUrl = selectedFrame?.sampleUrl ?? null;
+  const host = selectedFrame?.host ?? fallbackHost(pageUrl);
+
+  // Cookies are shared per origin; query the selected frame's actual URL so
+  // path-scoped cookies are still listed.
+  useEffect(() => {
+    if (!framesReady) return;
+    let cancelled = false;
+
+    if (!cookieUrl) {
+      setCookies([]);
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setLoading(true);
+    setError(null);
+    void listCookies(cookieUrl).then((listed) => {
+      if (cancelled) return;
+      if (listed.ok) {
+        setCookies(listed.cookies);
+      } else {
+        setCookies([]);
+        setError(listed.error);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cookieUrl, framesReady, reloadKey]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -344,7 +418,6 @@ export function CookieView({ t }: CookieViewProps) {
     });
   };
 
-  const host = fallbackHost(cookieUrl);
   const canManage = cookieUrl !== null;
 
   const handleExport = (format: 'json' | 'netscape') => {
@@ -398,15 +471,16 @@ export function CookieView({ t }: CookieViewProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Site + refresh + search */}
+      {/* Source (main page / iframe origin) + refresh + search */}
       <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]">
-        <Globe className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-[#9aa0a6]" />
-        <span
-          className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium text-slate-700 dark:text-[#e8eaed]"
-          title={host}
-        >
-          {host || t('cookie.noSite')}
-        </span>
+        <FrameOriginSelect
+          t={t}
+          origins={origins}
+          value={selectedOrigin}
+          onChange={setSelectedOrigin}
+          disabled={framesLoading || urlFailure !== null}
+          className="min-w-0 flex-1"
+        />
         <button
           type="button"
           onClick={() => setReloadKey((value) => value + 1)}

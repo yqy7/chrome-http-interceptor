@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FrameOriginSelect } from '@/components/FrameOriginSelect';
 import {
   type CookieSameSite,
   type DisplayCookie,
@@ -41,6 +42,13 @@ import {
 } from '@/core/cookies/reconcile';
 import { normalizePartitionTopLevelSite } from '@/core/cookies/serialize';
 import type { CapturedNetworkRequest } from '@/core/devtools/types';
+import {
+  FRAME_MSG_GET,
+  groupFramesByOrigin,
+  pickFrameOrigin,
+  type FrameInfo,
+  type FrameOrigin,
+} from '@/core/frames';
 import type { I18nKey } from '@/i18n';
 import type { InterceptRule } from '@/types/rule';
 
@@ -52,6 +60,8 @@ type Translate = (
 export interface CookiesViewProps {
   t: Translate;
   pageUrl: string | null;
+  /** Tab id of the inspected page, used to enumerate its frame origins. */
+  inspectedTabId: number | null;
   selectedRequest: CapturedNetworkRequest | null;
   rules: InterceptRule[];
   onOpenRule: (ruleId: string) => void;
@@ -199,6 +209,7 @@ function IconButton({
 export function CookiesView({
   t,
   pageUrl,
+  inspectedTabId,
   selectedRequest,
   rules,
   onOpenRule,
@@ -209,6 +220,16 @@ export function CookiesView({
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageReloadKey, setPageReloadKey] = useState(0);
   const [query, setQuery] = useState('');
+
+  const [frameOrigins, setFrameOrigins] = useState<FrameOrigin[]>([]);
+  const [selectedOrigin, setSelectedOrigin] = useState<string | null>(null);
+  const [framesLoading, setFramesLoading] = useState(true);
+  const [framesReloadKey, setFramesReloadKey] = useState(0);
+  const [autoFollowEnabled, setAutoFollowEnabled] = useState(true);
+  const [autoFollowedOrigin, setAutoFollowedOrigin] = useState<string | null>(
+    null,
+  );
+  const lastSelectedRequestIdRef = useRef<string | null>(null);
 
   const [requestCookies, setRequestCookies] = useState<DisplayCookie[]>([]);
   const [requestLoading, setRequestLoading] = useState(false);
@@ -243,10 +264,55 @@ export function CookiesView({
 
   const pageTarget = useMemo(() => getCookieUrl(pageUrl), [pageUrl]);
 
+  // Enumerate the inspected tab's frames through the background registry.
   useEffect(() => {
     let cancelled = false;
 
-    if (!pageTarget.url) {
+    const load = async () => {
+      setFramesLoading(true);
+      let frames: FrameInfo[] = [];
+      if (inspectedTabId !== null) {
+        try {
+          const response = (await chrome.runtime.sendMessage({
+            type: FRAME_MSG_GET,
+            tabId: inspectedTabId,
+          })) as { frames?: unknown } | undefined;
+          if (Array.isArray(response?.frames)) {
+            frames = response.frames as FrameInfo[];
+          }
+        } catch {
+          // Background unavailable; still show the top-level origin.
+        }
+      }
+      if (cancelled) return;
+      setFrameOrigins(groupFramesByOrigin(frames, pageUrl));
+      setFramesLoading(false);
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [inspectedTabId, pageUrl, framesReloadKey]);
+
+  // Keep the selection valid when the page navigates or frames disappear.
+  useEffect(() => {
+    setSelectedOrigin((previous) => {
+      const picked = pickFrameOrigin(frameOrigins, previous);
+      return picked?.origin ?? null;
+    });
+  }, [frameOrigins]);
+
+  const selectedFrame = useMemo(
+    () => pickFrameOrigin(frameOrigins, selectedOrigin),
+    [frameOrigins, selectedOrigin],
+  );
+  const pageCookieUrl = selectedFrame?.sampleUrl ?? pageTarget.url;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!pageCookieUrl) {
       setPageCookies([]);
       setPageError(null);
       setPageLoading(false);
@@ -257,7 +323,7 @@ export function CookiesView({
 
     setPageLoading(true);
     setPageError(null);
-    void listCookies(pageTarget.url).then((result) => {
+    void listCookies(pageCookieUrl).then((result) => {
       if (cancelled) return;
       if (result.ok) {
         setPageCookies(result.cookies);
@@ -271,7 +337,44 @@ export function CookiesView({
     return () => {
       cancelled = true;
     };
-  }, [pageTarget, pageReloadKey]);
+  }, [pageCookieUrl, pageReloadKey]);
+
+  // Selecting a request re-enables auto-follow, even after a manual switch.
+  useEffect(() => {
+    const id = selectedRequest?.id ?? null;
+    if (id === null) {
+      lastSelectedRequestIdRef.current = null;
+      return;
+    }
+    if (lastSelectedRequestIdRef.current === id) return;
+    lastSelectedRequestIdRef.current = id;
+    setAutoFollowEnabled(true);
+  }, [selectedRequest?.id]);
+
+  // Follow the selected request's frame origin while auto-follow is enabled.
+  useEffect(() => {
+    if (!autoFollowEnabled || !selectedRequest) return;
+    let origin: string | null = null;
+    try {
+      const parsed = new URL(selectedRequest.url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        origin = parsed.origin;
+      }
+    } catch {
+      origin = null;
+    }
+    if (!origin) return;
+    const match = frameOrigins.find((entry) => entry.origin === origin);
+    if (!match) return;
+    setSelectedOrigin(match.origin);
+    setAutoFollowedOrigin(match.origin);
+  }, [autoFollowEnabled, selectedRequest, frameOrigins]);
+
+  const handleSelectOrigin = useCallback((origin: string) => {
+    setSelectedOrigin(origin);
+    setAutoFollowEnabled(false);
+    setAutoFollowedOrigin(null);
+  }, []);
 
   const requestUrl = selectedRequest?.url ?? null;
   const selectedRequestId = selectedRequest?.id ?? null;
@@ -352,6 +455,7 @@ export function CookiesView({
     await onRefreshPageUrl();
     setPageReloadKey((value) => value + 1);
     setRequestReloadKey((value) => value + 1);
+    setFramesReloadKey((value) => value + 1);
   }, [onRefreshPageUrl]);
 
   const handleCopy = useCallback(
@@ -375,10 +479,10 @@ export function CookiesView({
   const confirmDelete = useCallback(() => {
     const cookie = deleteTarget;
     setDeleteTarget(null);
-    if (!cookie || !pageTarget.url) return;
+    if (!cookie || !pageCookieUrl) return;
 
     void removeCookie(
-      pageTarget.url,
+      pageCookieUrl,
       cookie.name,
       cookie.storeId || undefined,
       {
@@ -396,7 +500,7 @@ export function CookiesView({
         showFeedback(result.error, false);
       }
     });
-  }, [deleteTarget, pageTarget, showFeedback, t]);
+  }, [deleteTarget, pageCookieUrl, showFeedback, t]);
 
   const ruleChangedEntries = ruleModifications.length > 0;
   const ruleChangedRuleCount = new Set(
@@ -498,20 +602,30 @@ export function CookiesView({
         {/* Page cookies */}
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 dark:border-[#3c4043] dark:bg-[#292a2d]/60">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                 {t('devtools.cookiesPageTitle', {
                   count: filteredPageCookies.length,
                 })}
               </h2>
-              {pageTarget.url && (
-                <span
-                  className="min-w-0 truncate font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
-                  title={pageTarget.url}
-                >
-                  {hostOf(pageTarget.url)}
-                </span>
-              )}
+              <FrameOriginSelect
+                t={t}
+                origins={frameOrigins}
+                value={selectedOrigin}
+                onChange={handleSelectOrigin}
+                disabled={framesLoading || !pageTarget.url}
+                highlight={
+                  autoFollowedOrigin !== null &&
+                  autoFollowedOrigin === selectedOrigin
+                }
+                className="w-[280px] max-w-full"
+              />
+              {autoFollowedOrigin !== null &&
+                autoFollowedOrigin === selectedOrigin && (
+                  <span className="shrink-0 rounded bg-indigo-50 px-1 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
+                    {t('devtools.cookiesSourceAutoFollow')}
+                  </span>
+                )}
             </div>
             <div className="flex items-center gap-1.5">
               <div className="relative">
@@ -522,7 +636,7 @@ export function CookiesView({
                   onChange={(event) => setQuery(event.target.value)}
                   aria-label={t('devtools.cookiesAriaSearch')}
                   placeholder={t('devtools.cookiesSearchPlaceholder')}
-                  disabled={!pageTarget.url}
+                  disabled={!pageCookieUrl}
                   className="w-44 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-[#3c4043] dark:bg-[#202124] dark:text-[#e8eaed] dark:placeholder:text-[#9aa0a6] dark:focus:border-[#8ab4f8]"
                 />
               </div>
@@ -571,11 +685,11 @@ export function CookiesView({
         </section>
       </div>
 
-      {editTarget && pageTarget.url && (
+      {editTarget && pageCookieUrl && (
         <CookieEditDialog
           t={t}
           cookie={editTarget}
-          pageUrl={pageTarget.url}
+          pageUrl={pageCookieUrl}
           onClose={() => setEditTarget(null)}
           onSaved={handleSaved}
         />
@@ -594,14 +708,6 @@ export function CookiesView({
       />
     </div>
   );
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 }
 
 function ReconcileTable({

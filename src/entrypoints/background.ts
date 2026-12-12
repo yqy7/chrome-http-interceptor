@@ -1,5 +1,20 @@
 import { compileRulesToDnr } from '@/core/dnr';
 import {
+  FRAME_MSG_GET,
+  FRAME_MSG_REPORT,
+  FRAME_MSG_SCAN,
+  FRAME_SCAN_WAIT_MS,
+  FRAME_STALE_TTL_MS,
+  pruneStaleFrames,
+  type FrameInfo,
+} from '@/core/frames';
+import {
+  clearTabFrames,
+  createFrameRegistry,
+  getTabFrames,
+  upsertFrame,
+} from '@/core/frames/registry';
+import {
   RUNTIME_MSG_APPEND_LOG,
   RUNTIME_MSG_EXEC_SCRIPT,
   RUNTIME_MSG_OFFSCREEN_EXEC_SCRIPT,
@@ -15,6 +30,44 @@ import type { InterceptLogDraft } from '@/types/log';
 import type { AppConfig } from '@/types/rule';
 
 let creatingOffscreen: Promise<void> | null = null;
+
+/** Live frame reports per tab, used by the Popup / DevTools cookie source picker. */
+const frameRegistry = createFrameRegistry();
+
+/**
+ * Asks every frame in the tab to re-report its URL, waits briefly for those
+ * replies, then returns the fresh reports merged with the still-fresh cache.
+ */
+async function collectTabFrames(
+  tabId: number,
+): Promise<{ frames: FrameInfo[]; topLevelUrl: string | null }> {
+  let topLevelUrl: string | null = null;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    topLevelUrl = tab.url ?? null;
+  } catch {
+    // Tab closed or otherwise inaccessible; fall back to the frame reports.
+  }
+
+  try {
+    // Sending without a frameId broadcasts to every frame in the tab.
+    await chrome.tabs.sendMessage(tabId, { type: FRAME_MSG_SCAN });
+  } catch {
+    // No content script can run here (chrome://, Web Store, PDF viewer, ...).
+  }
+
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, FRAME_SCAN_WAIT_MS);
+  });
+
+  const frames = pruneStaleFrames(
+    getTabFrames(frameRegistry, tabId),
+    Date.now(),
+    FRAME_STALE_TTL_MS,
+  );
+
+  return { frames, topLevelUrl };
+}
 
 async function ensureOffscreenDocument(): Promise<void> {
   const offscreenUrl = chrome.runtime.getURL('/offscreen.html');
@@ -122,6 +175,17 @@ export default defineBackground(() => {
     void syncFromStorage();
   });
 
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    clearTabFrames(frameRegistry, tabId);
+  });
+
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    // Any navigation (not just the top-level commit) invalidates frame ids.
+    if (changeInfo.status === 'loading' || changeInfo.url !== undefined) {
+      clearTabFrames(frameRegistry, tabId);
+    }
+  });
+
   chrome.runtime.onMessage.addListener(
     (
       message: unknown,
@@ -131,7 +195,35 @@ export default defineBackground(() => {
       const msg = message as {
         type?: string;
         payload?: unknown;
+        url?: unknown;
+        tabId?: unknown;
       } | null;
+
+      if (msg?.type === FRAME_MSG_REPORT && typeof msg.url === 'string') {
+        const tabId = _sender.tab?.id;
+        if (tabId !== undefined) {
+          upsertFrame(
+            frameRegistry,
+            tabId,
+            _sender.frameId ?? 0,
+            msg.url,
+            Date.now(),
+          );
+        }
+        return false;
+      }
+
+      if (msg?.type === FRAME_MSG_GET) {
+        const tabId = typeof msg.tabId === 'number' ? msg.tabId : null;
+        if (tabId === null) {
+          sendResponse({ frames: [], topLevelUrl: null });
+          return false;
+        }
+        void collectTabFrames(tabId)
+          .then(sendResponse)
+          .catch(() => sendResponse({ frames: [], topLevelUrl: null }));
+        return true;
+      }
 
       if (msg?.type === RUNTIME_MSG_APPEND_LOG && msg.payload) {
         void appendLog(msg.payload as InterceptLogDraft);

@@ -205,6 +205,8 @@ export function App() {
     return url;
   }, []);
 
+  const inspectedTabId = chrome.devtools?.inspectedWindow?.tabId ?? null;
+
   useEffect(() => {
     void refreshInspectedUrl();
   }, [refreshInspectedUrl]);
@@ -812,6 +814,7 @@ export function App() {
         <CookiesView
           t={t}
           pageUrl={inspectedUrl}
+          inspectedTabId={inspectedTabId}
           selectedRequest={selectedRequest}
           rules={config.rules}
           onOpenRule={openRuleInOptions}
