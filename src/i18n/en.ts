@@ -36,6 +36,16 @@ export const en = {
   'popup.emptyPattern': '(empty pattern)',
   'popup.toggleRuleAria': 'Toggle {name}',
   'popup.manageRules': 'Manage Rules',
+  'popup.deleteRuleAria': 'Delete rule {name}',
+  'popup.deleteConfirmTitle': 'Delete Rule',
+  'popup.deleteConfirmDesc':
+    'Delete rule "{name}"? This action cannot be undone.',
+  'popup.deleteConfirm': 'Delete',
+  'popup.deleteCancel': 'Cancel',
+
+  // Drag & Drop
+  'drag.handleAria': 'Drag to reorder {name}',
+  'drag.hint': 'Drag to reorder',
 
   // Sidebar
   'sidebar.statusActive': 'Active',

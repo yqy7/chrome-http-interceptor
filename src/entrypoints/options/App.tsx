@@ -47,7 +47,7 @@ export default function App() {
     upsertRule,
     deleteRule,
     duplicateRule,
-    moveRule,
+    reorderRule,
     replaceConfig,
   } = useInterceptorConfig();
 
@@ -260,9 +260,15 @@ export default function App() {
   };
 
   const handleDeleteRule = async (id: string) => {
+    const wasEditingSelectedRule = draftNewRule === null && selectedRuleId === id;
     await deleteRule(id);
     if (selectedRuleId === id) {
       setSelectedRuleId(null);
+    }
+    // Deleting the rule currently open in the editor must not leave a stale
+    // dirty draft that would keep triggering the unsaved-changes guard.
+    if (wasEditingSelectedRule) {
+      setIsEditorDirty(false);
     }
   };
 
@@ -314,7 +320,9 @@ export default function App() {
         onCreateRule={() => runWithDirtyGuard(startNewDraft)}
         onToggleGlobal={(val) => void setGlobalEnabled(val)}
         onToggleRule={(id, val) => void toggleRule(id, val)}
-        onMoveRule={(id, dir) => void moveRule(id, dir)}
+        onReorderRule={(sourceId, targetId, position) =>
+          void reorderRule(sourceId, targetId, position)
+        }
         onDuplicateRule={handleDuplicateRule}
         onDeleteRule={(id) => void handleDeleteRule(id)}
         onImportConfig={(next) => {

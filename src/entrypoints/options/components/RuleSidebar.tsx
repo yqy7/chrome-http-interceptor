@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   FileText,
+  GripVertical,
   Plus,
   Search,
   Sliders,
@@ -17,12 +18,18 @@ import { GitHubLink } from '@/components/GitHubLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
+import type { DropPosition } from '@/core/rules/reorder';
 import type { ResolvedTheme } from '@/core/theme';
 import { exportConfigJson, importConfigJson } from '@/core/storage';
+import { useDragSort } from '@/hooks/useDragSort';
 import type { I18nKey } from '@/i18n';
 import type { AppConfig, AppLocale, InterceptRule, ThemePreference } from '@/types/rule';
 
 type TranslateFn = (key: I18nKey, params?: Record<string, string | number>) => string;
+
+function getRuleId(rule: InterceptRule): string {
+  return rule.id;
+}
 
 interface RuleSidebarProps {
   config: AppConfig;
@@ -42,7 +49,11 @@ interface RuleSidebarProps {
   onCreateRule: () => void;
   onToggleGlobal: (enabled: boolean) => void;
   onToggleRule: (id: string, enabled: boolean) => void;
-  onMoveRule: (id: string, dir: 'up' | 'down') => void;
+  onReorderRule: (
+    sourceId: string,
+    targetId: string,
+    position: DropPosition,
+  ) => void;
   onDuplicateRule: (id: string) => void;
   onDeleteRule: (id: string) => void;
   onImportConfig: (next: AppConfig) => void;
@@ -66,7 +77,7 @@ export function RuleSidebar({
   onCreateRule,
   onToggleGlobal,
   onToggleRule,
-  onMoveRule,
+  onReorderRule,
   onDuplicateRule,
   onDeleteRule,
   onImportConfig,
@@ -77,6 +88,12 @@ export function RuleSidebar({
     text: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const dragSort = useDragSort({
+    getId: getRuleId,
+    onReorder: onReorderRule,
+    containerRef: listRef,
+  });
 
   const query = search.trim().toLowerCase();
   const filteredRules: InterceptRule[] = query
@@ -219,7 +236,11 @@ export function RuleSidebar({
       </div>
 
       {/* Rule List */}
-      <div className="flex-1 overflow-y-auto p-2">
+      <div
+        ref={listRef}
+        {...dragSort.containerProps}
+        className="flex-1 overflow-y-auto p-2"
+      >
         {filteredRules.length === 0 && !draftNewRule ? (
           <div className="px-4 py-10 text-center text-xs text-slate-400 dark:text-[#9aa0a6]">
             {config.rules.length === 0
@@ -253,21 +274,56 @@ export function RuleSidebar({
               </li>
             )}
             {filteredRules.map((rule) => {
-              const realIdx = config.rules.findIndex((r) => r.id === rule.id);
+              const visibleIdx = filteredRules.findIndex((r) => r.id === rule.id);
+              const prevRule =
+                visibleIdx > 0 ? filteredRules[visibleIdx - 1] : undefined;
+              const nextRule =
+                visibleIdx >= 0 && visibleIdx < filteredRules.length - 1
+                  ? filteredRules[visibleIdx + 1]
+                  : undefined;
               const isSelected = !draftNewRule && rule.id === selectedRuleId;
               const showUnsaved = isSelected && activeView === 'rules' && isEditorDirty;
+              const isDragging = dragSort.draggingId === rule.id;
+              const showDropBefore =
+                dragSort.overId === rule.id && dragSort.dropPosition === 'before';
+              const showDropAfter =
+                dragSort.overId === rule.id && dragSort.dropPosition === 'after';
 
               return (
                 <li
                   key={rule.id}
+                  {...dragSort.getItemProps(rule)}
                   onClick={() => onSelectRule(rule.id)}
-                  className={`group cursor-pointer rounded-lg border p-2.5 transition-colors ${
+                  className={`group relative cursor-pointer rounded-lg border p-2.5 transition-colors ${
+                    isDragging ? 'opacity-50' : ''
+                  } ${
                     isSelected
                       ? 'border-indigo-500 bg-indigo-50/50 dark:border-[#8ab4f8] dark:bg-[#1a73e8]/15'
                       : 'border-slate-200 bg-white hover:border-slate-300 dark:border-[#3c4043] dark:bg-[#202124] dark:hover:border-[#5f6368]'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  {showDropBefore && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-indigo-500 dark:bg-[#8ab4f8]"
+                    />
+                  )}
+                  {showDropAfter && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-indigo-500 dark:bg-[#8ab4f8]"
+                    />
+                  )}
+                  <div className="flex items-start gap-1.5">
+                    <button
+                      type="button"
+                      {...dragSort.getHandleProps(rule)}
+                      aria-label={t('drag.handleAria', { name: rule.name })}
+                      title={t('drag.hint')}
+                      className="-ml-1 mt-0.5 shrink-0 cursor-grab touch-none rounded p-0.5 text-slate-300 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-600 focus-visible:opacity-100 active:cursor-grabbing group-hover:opacity-100 dark:text-[#5f6368] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+                    >
+                      <GripVertical className="h-3.5 w-3.5" />
+                    </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <p
@@ -306,8 +362,10 @@ export function RuleSidebar({
                     >
                       <button
                         type="button"
-                        disabled={realIdx <= 0}
-                        onClick={() => onMoveRule(rule.id, 'up')}
+                        disabled={!prevRule}
+                        onClick={() => {
+                          if (prevRule) onReorderRule(rule.id, prevRule.id, 'before');
+                        }}
                         title={t('sidebar.moveUp')}
                         className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
                       >
@@ -315,8 +373,10 @@ export function RuleSidebar({
                       </button>
                       <button
                         type="button"
-                        disabled={realIdx >= config.rules.length - 1}
-                        onClick={() => onMoveRule(rule.id, 'down')}
+                        disabled={!nextRule}
+                        onClick={() => {
+                          if (nextRule) onReorderRule(rule.id, nextRule.id, 'after');
+                        }}
                         title={t('sidebar.moveDown')}
                         className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:text-[#9aa0a6] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
                       >

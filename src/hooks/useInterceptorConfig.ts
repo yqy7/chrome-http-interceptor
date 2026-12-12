@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  reorderById,
+  removeById,
+  type DropPosition,
+} from '@/core/rules/reorder';
+import {
   getConfig,
   saveConfig,
   subscribeConfig,
@@ -103,7 +108,7 @@ export function useInterceptorConfig() {
   const deleteRule = useCallback(async (ruleId: string) => {
     const next = await updateConfig((prev) => ({
       ...prev,
-      rules: prev.rules.filter((r) => r.id !== ruleId),
+      rules: removeById(prev.rules, ruleId),
     }));
     setConfig(next);
   }, []);
@@ -130,6 +135,20 @@ export function useInterceptorConfig() {
     setConfig(next);
     return created as InterceptRule | null;
   }, []);
+
+  const reorderRule = useCallback(
+    async (sourceId: string, targetId: string, position: DropPosition) => {
+      const next = await updateConfig((prev) => {
+        const rules = reorderById(prev.rules, sourceId, targetId, position);
+        const unchanged =
+          rules.length === prev.rules.length &&
+          rules.every((rule, index) => rule === prev.rules[index]);
+        return unchanged ? prev : { ...prev, rules };
+      });
+      setConfig(next);
+    },
+    [],
+  );
 
   const moveRule = useCallback(async (ruleId: string, direction: 'up' | 'down') => {
     const next = await updateConfig((prev) => {
@@ -173,6 +192,7 @@ export function useInterceptorConfig() {
     upsertRule,
     deleteRule,
     duplicateRule,
+    reorderRule,
     moveRule,
     createRule,
     replaceConfig,

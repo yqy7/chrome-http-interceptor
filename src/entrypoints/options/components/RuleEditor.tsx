@@ -65,13 +65,17 @@ export function RuleEditor({
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  // Reordering rules replaces rule objects during storage normalization without
+  // changing their content. Comparing serialized content keeps the editor draft
+  // (and its dirty state) intact across drag-to-reorder operations.
+  const ruleSignature = useMemo(() => JSON.stringify(rule), [rule]);
 
   useEffect(() => {
     setDraft(structuredClone(rule));
     setActiveTab(initialTab);
     setValidationError(null);
     setSaveMessage(null);
-  }, [rule, initialTab]);
+  }, [ruleSignature, initialTab]);
 
   const isDirty = useMemo(() => isRuleDirty(rule, draft), [draft, rule]);
   const hasUnsaved = useMemo(

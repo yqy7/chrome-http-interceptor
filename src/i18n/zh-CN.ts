@@ -37,6 +37,15 @@ export const zhCN: I18nDictionary = {
   'popup.emptyPattern': '（未填写匹配表达式）',
   'popup.toggleRuleAria': '切换规则 {name}',
   'popup.manageRules': '管理规则',
+  'popup.deleteRuleAria': '删除规则 {name}',
+  'popup.deleteConfirmTitle': '删除规则',
+  'popup.deleteConfirmDesc': '确定删除规则「{name}」？此操作不可撤销。',
+  'popup.deleteConfirm': '删除',
+  'popup.deleteCancel': '取消',
+
+  // Drag & Drop
+  'drag.handleAria': '拖拽排序 {name}',
+  'drag.hint': '拖拽排序',
 
   // Sidebar
   'sidebar.statusActive': '运行中',

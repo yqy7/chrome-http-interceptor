@@ -1,26 +1,59 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useReducer, useRef, useState } from 'react';
 import {
   FileText,
+  GripVertical,
   Search,
   Sliders,
+  Trash2,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CapabilityBadges } from '@/components/CapabilityBadges';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GitHubLink } from '@/components/GitHubLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { useDragSort } from '@/hooks/useDragSort';
 import { useInterceptorConfig } from '@/hooks/useInterceptorConfig';
 import { useInterceptLogs } from '@/hooks/useInterceptLogs';
 import { useI18n } from '@/i18n/useI18n';
+import type { InterceptRule } from '@/types/rule';
+import {
+  createDeleteConfirmState,
+  deleteConfirmReducer,
+} from './deleteConfirm';
+
+function getRuleId(rule: InterceptRule): string {
+  return rule.id;
+}
 
 export default function App() {
-  const { config, loading, setGlobalEnabled, setLocale, toggleRule } =
-    useInterceptorConfig();
+  const {
+    config,
+    loading,
+    setGlobalEnabled,
+    setLocale,
+    toggleRule,
+    deleteRule,
+    reorderRule,
+  } = useInterceptorConfig();
   useAppTheme(config.theme);
   const { warnErrorCount } = useInterceptLogs();
   const { t, locale } = useI18n(config.locale, setLocale, 'app.name');
   const [query, setQuery] = useState('');
+  const [deleteState, dispatchDelete] = useReducer(
+    deleteConfirmReducer,
+    undefined,
+    createDeleteConfirmState,
+  );
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const dragSort = useDragSort({
+    getId: getRuleId,
+    onReorder: (sourceId, targetId, position) => {
+      void reorderRule(sourceId, targetId, position);
+    },
+    containerRef: listRef,
+  });
 
   const enabledCount = useMemo(
     () => config.rules.filter((r) => r.enabled).length,
@@ -98,7 +131,11 @@ export default function App() {
       </div>
 
       {/* Rules List */}
-      <main className="flex-1 overflow-y-auto p-2.5">
+      <main
+        ref={listRef}
+        {...dragSort.containerProps}
+        className="flex-1 overflow-y-auto p-2.5"
+      >
         {loading ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-400 dark:text-[#9aa0a6]">
             {t('popup.loadingRules')}
@@ -118,42 +155,97 @@ export default function App() {
           </div>
         ) : (
           <ul className="space-y-2">
-            {filteredRules.map((rule) => (
-              <li
-                key={rule.id}
-                onClick={() => openOptions(rule.id)}
-                className={`cursor-pointer rounded-lg border bg-white p-2.5 transition-colors hover:border-indigo-300 dark:bg-[#292a2d] dark:hover:border-[#8ab4f8]/60 ${
-                  rule.enabled && config.globalEnabled
-                    ? 'border-slate-200 dark:border-[#3c4043]'
-                    : 'border-slate-200/80 opacity-65 dark:border-[#3c4043]/80'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold text-slate-800 dark:text-[#e8eaed]">
-                        {rule.name}
-                      </span>
-                      <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-medium uppercase text-slate-500 dark:bg-[#35363a] dark:text-[#9aa0a6]">
-                        {rule.match.matchType}
-                      </span>
+            {filteredRules.map((rule) => {
+              const isDragging = dragSort.draggingId === rule.id;
+              const showDropBefore =
+                dragSort.overId === rule.id && dragSort.dropPosition === 'before';
+              const showDropAfter =
+                dragSort.overId === rule.id && dragSort.dropPosition === 'after';
+
+              return (
+                <li
+                  key={rule.id}
+                  {...dragSort.getItemProps(rule)}
+                  onClick={() => openOptions(rule.id)}
+                  className={`group relative cursor-pointer rounded-lg border bg-white p-2.5 transition-colors hover:border-indigo-300 dark:bg-[#292a2d] dark:hover:border-[#8ab4f8]/60 ${
+                    isDragging ? 'opacity-50' : ''
+                  } ${
+                    rule.enabled && config.globalEnabled
+                      ? 'border-slate-200 dark:border-[#3c4043]'
+                      : 'border-slate-200/80 opacity-65 dark:border-[#3c4043]/80'
+                  }`}
+                >
+                  {showDropBefore && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-indigo-500 dark:bg-[#8ab4f8]"
+                    />
+                  )}
+                  {showDropAfter && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-indigo-500 dark:bg-[#8ab4f8]"
+                    />
+                  )}
+                  <div className="flex items-start gap-1.5">
+                    <button
+                      type="button"
+                      {...dragSort.getHandleProps(rule)}
+                      aria-label={t('drag.handleAria', { name: rule.name })}
+                      title={t('drag.hint')}
+                      className="-ml-1 mt-0.5 shrink-0 cursor-grab touch-none rounded p-0.5 text-slate-300 hover:bg-slate-200 hover:text-slate-600 active:cursor-grabbing dark:text-[#5f6368] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"
+                    >
+                      <GripVertical className="h-3.5 w-3.5" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-semibold text-slate-800 dark:text-[#e8eaed]">
+                              {rule.name}
+                            </span>
+                            <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-medium uppercase text-slate-500 dark:bg-[#35363a] dark:text-[#9aa0a6]">
+                              {rule.match.matchType}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-[#9aa0a6]">
+                            {rule.match.pattern || t('popup.emptyPattern')}
+                          </p>
+                        </div>
+                        <div
+                          className="flex shrink-0 items-center gap-0.5"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <ToggleSwitch
+                            size="sm"
+                            checked={rule.enabled}
+                            onChange={(val) => void toggleRule(rule.id, val)}
+                            ariaLabel={t('popup.toggleRuleAria', { name: rule.name })}
+                          />
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              dispatchDelete({ type: 'request', rule });
+                            }}
+                            aria-label={t('popup.deleteRuleAria', {
+                              name: rule.name,
+                            })}
+                            title={t('popup.deleteRuleAria', { name: rule.name })}
+                            className="rounded p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:text-[#9aa0a6] dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mt-2">
+                        <CapabilityBadges rule={rule} t={t} />
+                      </div>
                     </div>
-                    <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-[#9aa0a6]">
-                      {rule.match.pattern || t('popup.emptyPattern')}
-                    </p>
                   </div>
-                  <ToggleSwitch
-                    size="sm"
-                    checked={rule.enabled}
-                    onChange={(val) => void toggleRule(rule.id, val)}
-                    ariaLabel={t('popup.toggleRuleAria', { name: rule.name })}
-                  />
-                </div>
-                <div className="mt-2">
-                  <CapabilityBadges rule={rule} t={t} />
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </main>
@@ -184,6 +276,22 @@ export default function App() {
           )}
         </button>
       </footer>
+
+      <ConfirmDialog
+        open={deleteState.pendingRule !== null}
+        title={t('popup.deleteConfirmTitle')}
+        description={t('popup.deleteConfirmDesc', {
+          name: deleteState.pendingRule?.name ?? '',
+        })}
+        confirmLabel={t('popup.deleteConfirm')}
+        cancelLabel={t('popup.deleteCancel')}
+        onCancel={() => dispatchDelete({ type: 'cancel' })}
+        onConfirm={() => {
+          const rule = deleteState.pendingRule;
+          dispatchDelete({ type: 'confirm' });
+          if (rule) void deleteRule(rule.id);
+        }}
+      />
     </div>
   );
 }
