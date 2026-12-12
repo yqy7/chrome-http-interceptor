@@ -158,3 +158,9 @@ pnpm build
 - **`no-cors` / Opaque Responses**: Per browser security rules, `fetch(..., { mode: 'no-cors' })` returns an opaque response whose body cannot be read or rewritten by Main World JavaScript; such responses pass through untouched.
 - **Non-JS Resource Requests**: Static assets (`<img>`, `<script>`, `<link>`, page navigations) bypass `fetch`/`XHR` hooks and are processed only by the `declarativeNetRequest` layer (headers and query parameters can still be modified; response body rewriting for static assets is not performed without `chrome.debugger`).
 - **DNR Regex Syntax**: Regex rules compiled to `declarativeNetRequest` must follow Chrome's RE2 syntax (no lookahead/lookbehind or backreferences).
+
+## License
+
+This project is open source under the [MIT License](./LICENSE).
+
+Copyright (c) 2026 yqy7

@@ -158,3 +158,9 @@ pnpm build
 - **`no-cors` / Opaque 响应**：受浏览器安全模型限制，`fetch(..., { mode: 'no-cors' })` 返回的 opaque 响应无法在页面 JS 中读取或替换响应体，将保持原样透传。
 - **非 JS 发起的静态资源请求**：`<img>`、`<script>`、`<link>` 及页面导航请求不经过 `fetch`/`XHR` Hook，仅由 `declarativeNetRequest` 层处理（仍可修改请求头、响应头与 Query 参数；在未引入 `chrome.debugger` 的前提下不对静态资源改写响应体）。
 - **DNR 正则语法限制**：编译至 `declarativeNetRequest` 的正则表达式需符合 Chrome RE2 语法（不支持零宽断言或反向引用）。
+
+## 许可证
+
+本项目基于 [MIT 许可证](./LICENSE) 开源。
+
+Copyright (c) 2026 yqy7
