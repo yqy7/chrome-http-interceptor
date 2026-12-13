@@ -940,7 +940,7 @@ function SentCookieTable({
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-[0_1_30%]">
                 <span
-                  className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
+                  className="block cursor-text truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
                   title={entry.name}
                 >
                   {entry.name}
@@ -1009,7 +1009,7 @@ function ValueCell({
   }
   return (
     <span
-      className="block break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
+      className="block cursor-text break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
       title={value}
     >
       {truncateCookieValue(value, 120)}
@@ -1073,7 +1073,7 @@ function PageCookieTable({
               >
                 <td className="max-w-[180px] px-3 py-1.5 align-top">
                   <span
-                    className="block truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
+                    className="block cursor-text truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
                     title={cookie.name}
                   >
                     {cookie.name}
@@ -1095,7 +1095,7 @@ function PageCookieTable({
                 </td>
                 <td className="max-w-[220px] px-3 py-1.5 align-top">
                   <span
-                    className="block break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
+                    className="block cursor-text break-all font-mono text-[11px] text-slate-700 dark:text-[#e8eaed]"
                     title={cookie.value}
                   >
                     {truncateCookieValue(cookie.value, 100) || ' '}

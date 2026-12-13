@@ -1,2 +1,22 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  /* 可点击控件：手型 */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  /* 禁用：禁止符号 */
+  button:disabled,
+  [role='button'][aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+  /* 拖拽手柄 */
+  [data-drag-handle] {
+    cursor: grab;
+  }
+  [data-drag-handle]:active {
+    cursor: grabbing;
+  }
+}

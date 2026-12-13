@@ -61,6 +61,7 @@ function buildEditorTheme(mode: 'light' | 'dark', readOnly: boolean) {
       },
       '.cm-content': {
         padding: '8px 0',
+        cursor: 'text',
         caretColor: readOnly ? 'transparent' : isDark ? '#8ab4f8' : '#4f46e5',
       },
       '.cm-line': {

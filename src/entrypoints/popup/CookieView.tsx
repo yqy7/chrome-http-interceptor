@@ -808,7 +808,7 @@ export function CookieView({ t }: CookieViewProps) {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                       <span
-                        className="min-w-0 truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
+                        className="min-w-0 cursor-text truncate font-mono text-xs font-semibold text-slate-800 dark:text-[#e8eaed]"
                         title={cookie.name}
                       >
                         {cookie.name}
@@ -954,13 +954,13 @@ export function CookieView({ t }: CookieViewProps) {
                       }`}
                     >
                       {isHidden ? (
-                        <span className="tracking-widest">••••••••</span>
+                        <span className="cursor-text tracking-widest">••••••••</span>
                       ) : isExpanded ? (
-                        <span className="block whitespace-pre-wrap break-all">
+                        <span className="block cursor-text whitespace-pre-wrap break-all">
                           {cookie.value}
                         </span>
                       ) : (
-                        <span className="block truncate">
+                        <span className="block cursor-text truncate">
                           {truncateCookieValue(cookie.value, 120)}
                         </span>
                       )}

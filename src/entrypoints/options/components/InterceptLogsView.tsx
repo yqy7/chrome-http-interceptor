@@ -311,7 +311,7 @@ export function InterceptLogsView({
                         {entry.channel}
                       </span>
 
-                      <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
+                      <span className="cursor-text rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-[#1a73e8]/15 dark:text-[#8ab4f8]">
                         {entry.method}
                       </span>
 
@@ -338,7 +338,7 @@ export function InterceptLogsView({
                   </div>
 
                   {/* URL */}
-                  <p className="mt-2 break-all font-mono text-xs font-medium text-slate-900 dark:text-[#e8eaed]">
+                  <p className="mt-2 cursor-text break-all font-mono text-xs font-medium text-slate-900 dark:text-[#e8eaed]">
                     {entry.url}
                   </p>
 
@@ -357,7 +357,7 @@ export function InterceptLogsView({
                     </button>
 
                     {entry.pageUrl && (
-                      <span className="truncate">
+                      <span className="cursor-text truncate">
                         {t('logs.pageLabel')}{' '}
                         <span className="font-mono">{entry.pageUrl}</span>
                       </span>
@@ -390,7 +390,7 @@ export function InterceptLogsView({
                         {t(REASON_KEYS[entry.reasonCode])}
                       </p>
                       {entry.detail && (
-                        <p className="mt-1 font-mono text-[11px] opacity-80">
+                        <p className="mt-1 cursor-text font-mono text-[11px] opacity-80">
                           {entry.detail}
                         </p>
                       )}

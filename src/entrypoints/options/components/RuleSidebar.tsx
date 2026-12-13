@@ -331,6 +331,7 @@ export function RuleSidebar({
                     <button
                       type="button"
                       {...dragSort.getHandleProps(rule)}
+                      data-drag-handle
                       aria-label={t('drag.handleAria', { name: rule.name })}
                       title={t('drag.hint')}
                       className="-ml-1 mt-0.5 shrink-0 cursor-grab touch-none rounded p-0.5 text-slate-300 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-600 focus-visible:opacity-100 active:cursor-grabbing group-hover:opacity-100 dark:text-[#5f6368] dark:hover:bg-[#35363a] dark:hover:text-[#e8eaed]"

@@ -1117,7 +1117,7 @@ export function App() {
                     {selectedRequest.method}
                   </span>
                   <span
-                    className="truncate font-mono text-xs text-slate-700 dark:text-[#e8eaed]"
+                    className="cursor-text truncate font-mono text-xs text-slate-700 dark:text-[#e8eaed]"
                     title={selectedRequest.url}
                   >
                     {selectedRequest.url}
@@ -1261,7 +1261,7 @@ export function App() {
                       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9aa0a6]">
                         {t('devtools.sectionGeneral')}
                       </h3>
-                      <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
+                      <dl className="grid cursor-text grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-slate-500 dark:text-[#9aa0a6]">
                           {t('devtools.requestUrl')}
                         </dt>
@@ -1346,7 +1346,7 @@ export function App() {
                               key={`${h.name}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
-                              <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
+                              <div className="grid min-w-0 flex-1 cursor-text grid-cols-[180px_1fr] gap-2">
                                 <span className="break-all font-mono font-medium text-indigo-700 dark:text-[#8ab4f8]">
                                   {h.name}
                                 </span>
@@ -1414,7 +1414,7 @@ export function App() {
                               key={`${h.name}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
-                              <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
+                              <div className="grid min-w-0 flex-1 cursor-text grid-cols-[180px_1fr] gap-2">
                                 <span className="break-all font-mono font-medium text-emerald-700 dark:text-emerald-300">
                                   {h.name}
                                 </span>
@@ -1485,7 +1485,7 @@ export function App() {
                               key={`${qp.key}-${idx}`}
                               className="group flex items-start justify-between gap-3 py-1.5 text-xs"
                             >
-                              <div className="grid min-w-0 flex-1 grid-cols-[180px_1fr] gap-2">
+                              <div className="grid min-w-0 flex-1 cursor-text grid-cols-[180px_1fr] gap-2">
                                 <span className="break-all font-mono font-medium text-sky-700 dark:text-sky-300">
                                   {qp.key}
                                 </span>

@@ -519,16 +519,16 @@ export function RuleEditor({
                   <span>{t('editor.testerTitle')}</span>
                 </span>
                 {matchTestResult.error ? (
-                  <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  <span className="cursor-text text-[11px] font-medium text-rose-600 dark:text-rose-400">
                     {t('editor.testerInvalid')}
                   </span>
                 ) : matchTestResult.matched ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <span className="inline-flex cursor-text items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                     <CheckCircle2 className="h-3 w-3" />
                     {t('editor.testerMatched')}
                   </span>
                 ) : (
-                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#35363a] dark:text-[#9aa0a6]">
+                  <span className="cursor-text rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#35363a] dark:text-[#9aa0a6]">
                     {t('editor.testerNotMatched')}
                   </span>
                 )}
@@ -573,7 +573,7 @@ export function RuleEditor({
                     <span className="font-medium text-slate-600 dark:text-[#9aa0a6]">
                       {t('redirect.previewLabel')}
                     </span>
-                    <span className="break-all font-mono text-purple-700 dark:text-purple-300">
+                    <span className="cursor-text break-all font-mono text-purple-700 dark:text-purple-300">
                       {redirectPreview.targetUrl}
                     </span>
                   </div>
