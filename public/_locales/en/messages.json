@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome extensions page"
   },
   "extDescription": {
-    "message": "Intercept and modify HTTP request headers, query params, request bodies, and responses via URL matching rules.",
+    "message": "Intercept and modify HTTP requests/responses with URL rewrite, mocks, scripts, cookie manager and DevTools insights.",
     "description": "Extension description"
   },
   "actionTitle": {

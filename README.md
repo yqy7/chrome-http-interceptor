@@ -4,14 +4,14 @@ English | [简体中文](./README.zh-CN.md)
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
-A Manifest V3 Chrome extension for intercepting and modifying HTTP requests and responses using declarative URL matching rules.
+A Manifest V3 Chrome extension for intercepting, modifying, mocking, and debugging HTTP traffic — with declarative URL matching rules, custom scripts, a full cookie manager, and a DevTools network panel.
 
 > **Chrome Web Store:** [Install HTTP Interceptor](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
 ## Screenshots
 
 ### Toolbar Popup
-Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge).
+Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). **Note:** this screenshot predates 0.4.0 — the Popup now also has a **Cookie** view, and its header shortcut opens the Workbench (or the Cookie Guard view while the Cookie tab is active).
 
 <img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
 
@@ -37,26 +37,61 @@ Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrom
 
 ## Features
 
-- **URL Matching & Filtering**: Supports `exact`, `contains`, `wildcard` (`*`), and `regex` patterns, HTTP method filtering (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`), **Resource Types (`empty = all`)** filtering (`xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`), and an instant URL + Method + Resource Type match tester.
-- **Request Modification & Blocking**:
-  - **Request Blocking (`DNR Block`)**: Drop matching requests natively at the browser network layer (`action: { type: 'block' }`) without hitting the server, with one-click **Block URL** from the DevTools panel.
-  - **URL Rewrite / Redirect**: Native MV3 URL rewriting via `chrome.declarativeNetRequest` supporting full target URL replacement (`url`), host/port/path replacement (`transform`, e.g. forwarding a domain to `localhost:3000` while keeping path and query), and regex URL replacement (`\1`, `\2`, e.g. rewriting `/api/v1/(.*)` to `/api/v2/\1`), complete with rewritten URL preview and loop detection.
-  - **Request Headers**: `set`, `append`, or `remove` headers (including browser-restricted headers like `Origin`, `Referer`, `User-Agent`, `Cookie`) via `chrome.declarativeNetRequest`.
+- **1. URL Matching & Filtering**
+  - Pattern modes: `exact`, `contains`, `wildcard` (`*`), and `regex`.
+  - HTTP method filtering: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`.
+  - **Resource Types** filtering (`empty = all`): `xmlhttprequest`, `main_frame`, `sub_frame`, `script`, `stylesheet`, `image`, `font`, `media`, `websocket`, `ping`, `object`, `other`.
+  - Instant URL + Method + Resource Type match tester with rewritten-URL preview and loop detection.
+- **2. Request Stage**
+  - **Request Headers**: `set`, `append`, or `remove` headers (including browser-restricted headers such as `Origin`, `Referer`, `User-Agent`, and `Cookie`) via `chrome.declarativeNetRequest`.
   - **Query Parameters**: `set` or `remove` URL query parameters via `chrome.declarativeNetRequest`.
-  - **Request Body**: `replace`, `json-merge` (deep merge), and `json-path` (`set`/`remove` with dot and array index paths) via Main World `fetch` / `XMLHttpRequest` hooks.
-- **Response Modification & Mocking**:
-  - **Response Headers & Status Code**: Modify status code, status text, and response headers.
+  - **Request Body**: `replace`, `json-merge` (deep merge), and `json-path` (`set` / `remove` with dot paths and array indices) via Main World `fetch` / `XMLHttpRequest` hooks.
+  - **URL Rewrite / Redirect**: Native MV3 URL rewriting supporting full target URL replacement (`url`), host/port/path replacement (`transform`, e.g. forwarding a domain to `localhost:3000` while keeping path and query), and regex replacement (`\1`, `\2`).
+  - **Request Blocking (`DNR Block`)**: Drop matching requests natively at the browser network layer (`action: { type: 'block' }`) without hitting the server, with one-click **Block URL** from the DevTools panel.
+  - **Custom Request Scripts**: `async/await` `onRequest` hooks executed in an isolated MV3 sandboxed iframe (`sandbox.html`) hosted by an Offscreen document, with CodeMirror 6, configurable priority/execution order, timeout protection, `console` capture, and a dry-run tester. No inline `<script>` injection or `eval`, so strict page CSPs are unaffected.
+- **3. Response Stage**
+  - **Status & Headers**: Modify status code, status text, and response headers.
   - **Response Body**: Full replacement, JSON deep merge, or JSONPath patching.
   - **Short-Circuit Mock & Delay**: Return mocked responses directly without hitting the network, with optional simulated latency (ms).
-- **Real-Time Control**: Global enable/disable switch, per-rule toggle switches, **drag-and-drop priority ordering in both the Workbench sidebar and the Popup** (with `↑` / `↓` buttons retained as a keyboard/accessibility fallback), **rule deletion in both the Popup and the Workbench with a custom two-step confirmation**, and JSON config import/export.
-- **Drag-to-Reorder & Safe Deletion**: Reorder rules by dragging the `⋮⋮` handle on the left of each row — a blue insertion line previews the drop position. Reordering works inside search-filtered views by mapping visible rows back to their real `config.rules` indices, persists to `chrome.storage.local`, and immediately rebuilds DNR rules with `priority = 10000 - index`. The delete button (red trash icon) in both the Popup and the Workbench sidebar opens a themed confirmation dialog with the rule name; nothing is deleted until **Delete** is pressed, and `Esc` / **Cancel** / backdrop clicks cancel the action.
-- **Popup Cookie Manager (`cookies` permission)**: A second Popup tab lists the cookies sent with the active page (name, value, domain, path, expiry, `HttpOnly` / `Secure` / `SameSite`) with instant search, long-value expand/collapse, a per-value show/hide eye toggle for safe screenshots, value copy, and create/edit/delete (deletion requires confirmation). Batch actions copy the filtered list as a `Cookie:` request header, JSON, or a ready-to-run `curl -b '...'` command, export it as a JSON or Netscape cookie file, import cookies from a `.json` / `.txt` file or pasted text (with format auto-detection and a preview before writing), and bulk-delete either the whole site or only the filtered results behind a confirmation that shows the count. Partitioned cookies (CHIPS) display their top-level site and keep the `partitionKey` on edit, rename, import, and delete; the form can create a partitioned cookie and automatically enables `Secure` (with a `SameSite=None` recommendation). The `cookies` permission is used exclusively to read and write cookies locally through `chrome.cookies`; no cookie data leaves your device. A **Source** picker at the top of the Cookie view switches between the top-level page origin and every distinct iframe origin reported by the extension's frame content script: same-origin iframes are merged, each iframe is badged as **iframe**, cross-site frames get an extra **Cross-site** badge, and search, copy, edit, delete, import, and export all operate on the selected source.
-- **Cookie Protection & Blocking (Options → Guard, `cookies` permission)**: Protect a cookie from site overwrites with the lock button in the Popup cookie list; the extension snapshots its value and attributes locally and writes the snapshot back through `chrome.cookies` whenever the site changes or deletes it. The ban button creates a block filter by domain, domain + name, or domain + value (values longer than 64 characters are truncated), and matching cookies are removed right after they are written. Because Chrome MV3 cannot veto a cookie write (`webRequestBlocking` is unavailable), both features react to `chrome.cookies.onChanged` with a millisecond-scale window; our own writes are ignored for 1.5s and each cookie is retried at most 3 times per 5 seconds to avoid an endless write/restore loop. The Options **Guard** view (`#cookies`) manages protection snapshots (masked values), filters with AND conditions and regex validation, per-filter hit counts, and the 20 most recent restore/block events. Everything stays in `chrome.storage.local`; cookie values are never uploaded or written to the event log.
-- **DevTools Network Monitor Panel (`HTTP Interceptor`)**: Dedicated Chrome DevTools panel listening to `chrome.devtools.network` traffic with URL/method/status search, resource-type filters, Preserve log, matched-rule badges, automatic Chrome DevTools Light/Dark theme matching with a top-bar manual switcher (`Auto (DevTools)` / `Light` / `Dark`), and one-click **Edit / Remove / Redirect / Mock / Create Rule** buttons on Headers, Query Params, Payload, and Response that prefill an unsaved draft in the Options Workbench (`options.html`). Every header and query-parameter row also gets a compact **Copy** menu that copies just the value or the full `Name: Value` line into the clipboard (with a transient **Copied** state and a manual-selection fallback when the clipboard is blocked). A third **Cookie Check** tab reconciles the selected request's `Cookie` header against `chrome.cookies.getAll` for the same URL, marking each name as **Match**, **Changed (stale)**, **Expected but missing (missing)** with SameSite / Secure / Path / CHIPS-partition reasons, or **No longer stored (extra)**; entries whose `Cookie` header is rewritten by a matching rule carry a **Modified by rule** badge that opens that rule in the Workbench, and a searchable page-cookie table supports copy, edit, and confirmed delete while preserving `partitionKey`. A **Source** picker above the page-cookie section scopes that table to the inspected page or any of its iframe origins, and selecting a network request automatically switches the source to that request's frame origin (with a highlight) until you pick an origin manually;
-- **Intercept Logs & Diagnostics**: Isolated ring-buffer log storage (up to 200 entries) recording Main World `fetch`/`XHR` actions as well as browser-restricted skips/degradations—including `no-cors` opaque responses (`opaque-no-cors`), invalid JSON payloads (`invalid-json-body`), and unsupported binary/streaming bodies (`unsupported-body-type`). The current filtered log view can be exported as a self-contained JSON document (`schemaVersion`, export timestamp, extension version, per-entry actions/status/diagnostics); textual bodies are truncated at 32 KiB with a `truncated` flag, and binary content is never base64-embedded. Clearing logs also requires a two-step confirmation that shows the current entry count; nothing is removed until **Clear** is pressed, and `Esc` / **Cancel** / backdrop clicks cancel.
-- **Bilingual i18n (`zh-CN` / `en`)**: Built-in Simplified Chinese and English UI with automatic browser language detection (`auto`) and instant switching in both Popup and Workbench, plus native Chrome `_locales` metadata (`__MSG_extName__`, `__MSG_extDescription__`, `__MSG_actionTitle__`).
-- **Custom JS Scripts (Offscreen + Sandboxed Iframe)**: Execute `async/await` `onRequest` and `onResponse` JavaScript hooks inside an isolated MV3 sandboxed iframe (`sandbox.html`) hosted by an Offscreen document (`offscreen.html`), with built-in **CodeMirror 6** JavaScript/JSON syntax highlighting, configurable **Priority** (higher runs first across matched rules), **Execution Order** (`before-declarative` or `after-declarative`), timeout protection, `console` capture, dynamic short-circuit mocking, and a built-in dry-run tester in the Workbench.
-- **Strict CSP Compatible**: Declarative rules run natively, while custom JS executes in Chrome's dedicated extension `sandbox` page (`origin: "null"`) rather than page DOM `<script>` injection, preserving compatibility with strict page CSPs.
+  - **Custom Response Scripts**: `onResponse` hooks share the same Offscreen + sandboxed-iframe engine, can short-circuit a response dynamically, and run in the configured order relative to declarative modifications.
+- **4. Intercept Logs**
+  - Isolated ring buffer (up to 200 entries) recording matched rules and applied actions for Main World `fetch` / `XHR` traffic.
+  - Browser-restricted diagnostics: `no-cors` opaque responses (`opaque-no-cors`), invalid JSON payloads (`invalid-json-body`), and unsupported binary/streaming bodies (`unsupported-body-type`).
+  - **Export as JSON**: Export the current filtered view as a self-contained document (`schemaVersion`, export timestamp, extension version, per-entry actions/status/diagnostics); textual bodies are truncated at 32 KiB with a `truncated` flag and binary content is never embedded.
+  - Clearing logs requires a two-step confirmation showing the current entry count.
+- **5. DevTools Panel (`HTTP Interceptor`)**
+  - Live `chrome.devtools.network` monitor with URL/method/status search, resource-type filters, Preserve log, matched-rule badges, and a manual `Auto (DevTools)` / `Light` / `Dark` theme switcher.
+  - One-click **Edit / Remove / Redirect / Mock / Create Rule** on headers, query params, payload, and response, prefilling an unsaved rule draft in the Workbench.
+  - **Resource Preview & Save**: Preview PNG/JPG/WebP/GIF/ICO/SVG images with dimensions and an SVG source toggle; **Copy URL**, **Copy cURL**, and **Save Response** from any request.
+  - **Per-Field Copy Menu**: Every header and query-parameter row can copy just the value or the full `Name: Value` line, with a transient **Copied** state and a manual-selection fallback when the clipboard is blocked.
+  - **Batch Asset Export (ZIP)**: Browse captured images, JSON, scripts, stylesheets, and fonts, select multiple entries, and export them as a locally built `.zip` with zero extra permissions. Every archive contains a root `manifest.json` with each file's path, URL, method, status, MIME type, size, and matched-rule metadata.
+  - **Cookie Check Tab**: Reconcile the selected request's `Cookie` header against `chrome.cookies.getAll` for the same URL, labeling each cookie **Match**, **Changed (stale)**, **Expected but missing (missing)** (with SameSite / Secure / Path / CHIPS reasons), or **No longer stored (extra)**. Cookies rewritten by a rule carry a **Modified by rule** badge that opens that rule; a searchable page-cookie table supports refresh, copy, edit (preserving `partitionKey`), and confirmed delete. A **Source** picker scopes the table to the inspected page or any iframe origin and follows the selected request's frame until changed manually.
+- **6. Cookie Management (Popup Cookie view, `cookies` permission)**
+  - List cookies sent with the active page (name, value, domain, path, expiry, `HttpOnly` / `Secure` / `SameSite`) with instant search, long-value expand/collapse, per-value show/hide, and value copy.
+  - Create, edit, and delete cookies (deletion requires confirmation); partitioned cookies (CHIPS) show their top-level site and preserve `partitionKey` on edit, rename, import, and delete.
+  - **Source picker**: Switch between the top-level page and every distinct iframe origin reported by the frame content script; same-origin iframes are merged, iframe entries carry an **iframe** badge, and cross-site frames get an extra **Cross-site** badge. Search, copy, edit, delete, import, and export all follow the selected source.
+  - **EditThisCookie-compatible import/export**: Export as JSON or Netscape text; import from `.json` / `.txt` or pasted text with format auto-detection and a preview before writing. Batch actions can copy the filtered list as a `Cookie:` header, JSON, or a ready-to-run `curl -b '...'` command.
+  - **Bulk delete**: Remove the whole site or only the filtered results, behind a confirmation that shows the count.
+  - **Cookie Protection & Blocking (Options → Guard, `#cookies`)**: Protect a cookie from site overwrites with the lock button — the extension snapshots its value and attributes locally and writes them back when the site changes or deletes the cookie. The ban button creates a block filter by domain, domain + name, or domain + value (values longer than 64 characters are truncated), and matching cookies are removed right after they are written. The Guard view manages protection snapshots (masked values), filters with AND conditions and regex validation, per-filter hit counts, and the 20 most recent restore/block events. All data stays in `chrome.storage.local`; values are never uploaded or written to the event log.
+- **7. Everyday Usability**
+  - Global enable/disable switch, per-rule toggles, and JSON config import/export.
+  - **Drag-to-Reorder**: Drag the `⋮⋮` handle with a blue insertion line; reordering works inside search-filtered views by mapping visible rows back to real `config.rules` indices, persists to `chrome.storage.local`, and rebuilds DNR rules with `priority = 10000 - index`. `↑` / `↓` buttons remain as a keyboard/accessibility fallback.
+  - **Safe Deletion & Clearing**: Rule deletion (Popup and Workbench) and intercept-log clearing use themed two-step confirmations; `Esc`, **Cancel**, and backdrop clicks cancel.
+  - **Unified Themes**: `Auto` / `Light` / `Dark` synced across Options, Popup, and DevTools in real time.
+  - **Bilingual UI**: Simplified Chinese and English with browser-language auto-detection and instant switching.
+  - **Popup Header Shortcut**: Jump straight to the Workbench, or to the Cookie Guard view (`options.html#cookies`) while the Cookie tab is active.
+
+## Permissions
+
+| Permission | Why it is needed |
+| --- | --- |
+| `declarativeNetRequest`, `declarativeNetRequestWithHostAccess` | Apply URL rewrites, request blocking, and request/response header and query-parameter transforms natively in the browser network layer. |
+| `storage` | Persist rules, UI preferences, intercept logs, and cookie protection snapshots/filters/events in `chrome.storage.local`. |
+| `offscreen` | Host the isolated `sandbox.html` iframe used to run custom `onRequest` / `onResponse` scripts. |
+| `cookies` | **New in 0.4.0.** Read, create, edit, and delete cookies locally for the Popup Cookie manager, the DevTools Cookie Check tab, and the Cookie Protection / Blocking guard. Cookie data never leaves your device and is never uploaded. |
+| `<all_urls>` (host permission) | User-defined rules can target any domain or API endpoint. |
+
+The extension does **not** request `webRequest`, `webRequestBlocking`, or `debugger`. When upgrading from 0.3.0, Chrome will ask you to re-approve the extension once because the `cookies` permission is newly added to the manifest.
 
 ## DevTools Network Monitor
 
@@ -164,6 +199,7 @@ pnpm build
 - **`no-cors` / Opaque Responses**: Per browser security rules, `fetch(..., { mode: 'no-cors' })` returns an opaque response whose body cannot be read or rewritten by Main World JavaScript; such responses pass through untouched.
 - **Non-JS Resource Requests**: Static assets (`<img>`, `<script>`, `<link>`, page navigations) bypass `fetch`/`XHR` hooks and are processed only by the `declarativeNetRequest` layer (headers and query parameters can still be modified; response body rewriting for static assets is not performed without `chrome.debugger`).
 - **DNR Regex Syntax**: Regex rules compiled to `declarativeNetRequest` must follow Chrome's RE2 syntax (no lookahead/lookbehind or backreferences).
+- **Cookie Protection / Blocking Post-Write Window**: MV3 cannot veto a cookie write (`webRequestBlocking` is unavailable), so protection and blocking react to `chrome.cookies.onChanged` after the fact. This leaves a millisecond-scale window in which the site's value may briefly be visible; the extension ignores its own writes for 1.5 seconds and retries the same cookie at most 3 times per 5 seconds to avoid an endless write/restore loop. Under aggressive site rewrites a cookie can hit the 3-action cap until the 5-second window expires.
 
 ## License
 

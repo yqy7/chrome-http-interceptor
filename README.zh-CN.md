@@ -4,14 +4,14 @@
 
 [![Chrome 应用商店](https://img.shields.io/badge/Chrome%20%E5%BA%94%E7%94%A8%E5%95%86%E5%BA%97-%E7%AB%8B%E5%8D%B3%E5%AE%89%E8%A3%85-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
-一个基于 Manifest V3 的 Chrome 浏览器扩展，支持通过 URL 匹配规则拦截并修改 HTTP 请求头、Query 参数、请求体与响应返回值。
+一个基于 Manifest V3 的 Chrome 浏览器扩展，支持拦截、修改、Mock 与调试 HTTP 流量 —— 提供声明式 URL 匹配规则、自定义脚本、完整的 Cookie 管理器与 DevTools 网络面板。
 
 > **Chrome 应用商店直达安装：** [HTTP Interceptor（Chrome Web Store）](https://chromewebstore.google.com/detail/http-interceptor/ppjealfmgbiomceohibiifklffhfmkkp)
 
 ## 界面预览
 
 ### 工具栏弹窗（Popup）
-一键启停全局拦截、切换中英文界面、快速开关单条规则、拖拽调整规则顺序、Popup 与工作台删除规则时均有二次确认，并支持直达「管理规则」与带警告计数徽标的「日志」视图。
+一键启停全局拦截、切换中英文界面、快速开关单条规则、拖拽调整规则顺序、Popup 与工作台删除规则时均有二次确认，并支持直达「管理规则」与带警告计数徽标的「日志」视图。**说明：** 该截图拍摄于 0.4.0 之前 —— Popup 现已新增 **Cookie** 视图，标题栏快捷入口会打开工作台（Cookie 视图激活时则直达 Cookie 防护页）。
 
 <img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" width="390" />
 
@@ -37,26 +37,61 @@
 
 ## 功能特性
 
-- **URL 匹配与多维过滤**：支持 `exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）与 `regex`（正则）匹配模式，支持按 HTTP 方法（`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`）和 **资源类型（`Resource Types`，留空 = 全部）**（`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`）过滤，并内置即时 URL + Method + Resource Type 匹配测试器。
-- **请求阶段修改与屏蔽**：
-  - **请求屏蔽 / 舍弃（DNR Block）**：基于 `chrome.declarativeNetRequest` 原生 `block` 动作在浏览器网络层直接阻断并丢弃匹配请求（`ERR_BLOCKED_BY_CLIENT`），不发往服务器，并支持在 DevTools 面板一键点击 **屏蔽此 URL**。
-  - **URL 替换 / 重定向（URL Rewrite / Redirect）**：基于 `chrome.declarativeNetRequest` 原生实现 URL 替换，支持替换为完整 URL（`url`）、替换域名 / 路径 / 端口（`transform`，如仅改域名为 `localhost`、端口为 `3000` 即可保留原路径和参数）及正则替换 URL（`\1`、`\2`，如将 `/api/v1/(.*)` 替换为 `/api/v2/\1`），并在测试器中提供替换后 URL 预览与潜在循环警告。
-  - **请求头（Request Headers）**：通过 `chrome.declarativeNetRequest` 实现增、改、删（`set` / `append` / `remove`），支持修改 `Origin`、`Referer`、`User-Agent`、`Cookie` 等浏览器受限请求头。
+- **1. URL 匹配与过滤**
+  - 匹配模式：`exact`（精确）、`contains`（包含）、`wildcard`（`*` 通配符）、`regex`（正则）。
+  - HTTP 方法过滤：`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`HEAD`、`OPTIONS`。
+  - **资源类型（Resource Types）** 过滤（留空 = 全部）：`xmlhttprequest`、`main_frame`、`sub_frame`、`script`、`stylesheet`、`image`、`font`、`media`、`websocket`、`ping`、`object`、`other`。
+  - 即时 URL + Method + Resource Type 匹配测试器，附带替换后 URL 预览与潜在循环检测。
+- **2. 请求阶段**
+  - **请求头**：通过 `chrome.declarativeNetRequest` 增、改、删（`set` / `append` / `remove`），支持修改 `Origin`、`Referer`、`User-Agent`、`Cookie` 等浏览器受限请求头。
   - **Query 参数**：通过 `chrome.declarativeNetRequest` 自动新增、覆盖或移除 URL 查询参数。
-  - **请求体（Request Body）**：通过 Main World `fetch` / `XMLHttpRequest` Hook 支持全文替换（`replace`）、JSON 深合并（`json-merge`）及 JSONPath 局部补丁（`json-path`，支持点分路径与数组下标）。
-- **响应修改与本地 Mock**：
-  - **响应头与状态码**：修改 HTTP 状态码、状态文本及响应头。
-  - **响应体修改**：支持全文替换、JSON 深合并或 JSONPath 局部改写。
-  - **短路 Mock 与延迟模拟**：开启“短路 Mock”后可直接返回自定义响应而不发送真实网络请求，并支持配置模拟延迟（毫秒）。
-- **实时控制与配置管理**：全局拦截总开关、单条规则独立开关、**工作台侧边栏与 Popup 均支持拖拽调整规则优先级**（保留 `↑` / `↓` 按钮作为键盘与无障碍备用路径）、**Popup 与工作台内删除规则均提供二次确认**，以及配置 JSON 导入/导出。
-- **拖拽排序与安全删除**：拖动每行左侧的 `⋮⋮` 手柄即可排序，拖动过程中以蓝色插入线预览落点；在搜索过滤视图中拖拽时，会按真实 `config.rules` 下标映射，不会打乱被隐藏的规则。排序结果写入 `chrome.storage.local` 并立即重建 DNR 规则（`priority = 10000 - index`）。Popup 与工作台侧边栏每行的红色垃圾桶按钮都会打开带规则名称的二次确认层，未点击「删除」前不会执行删除，`Esc`、取消按钮或点击遮罩均可取消。
-- **Popup Cookie 管理（`cookies` 权限）**：Popup 新增「Cookie」切换页，可查看当前页面携带的 Cookie（名称、值、域名、路径、过期时间、`HttpOnly` / `Secure` / `SameSite`），支持即时搜索、超长值展开/折叠、逐值「显示/隐藏」眼睛按钮（便于截图脱敏）、复制值，以及新建 / 编辑 / 删除（删除需二次确认）。工具栏可将当前筛选结果批量复制为 `Cookie:` 请求头、JSON 或可直接执行的 `curl -b '...'` 命令，也可导出为 JSON / Netscape 文件，或从 `.json` / `.txt` 文件及粘贴文本导入（自动识别格式，写入前显示预览）；支持带条数确认的「删除全部」与「删除筛选结果」。分区 Cookie（CHIPS）会显示其顶层站点，编辑、重命名、导入和删除时均保留 `partitionKey`；新建表单可填充分区顶层站点，并会自动启用 `Secure`（同时提示建议 `SameSite=None`）。`cookies` 权限仅用于通过 `chrome.cookies` 在本地读取和修改 Cookie，不会上传任何数据。Cookie 视图顶部的 **来源** 下拉可在主页面与扩展 frame content script 上报的各个 iframe origin 之间切换：同源 iframe 会合并为一项，iframe 项带 **iframe** 徽标，跨站 frame 额外带 **跨站** 徽标，搜索、复制、编辑、删除、导入导出均作用于当前来源。
-- **Cookie 保护与屏蔽（Options → 防护，`cookies` 权限）**：在 Popup 的 Cookie 列表中点击锁按钮即可保护某个 Cookie，扩展会在本地保存其值与属性快照，网站改写或删除后通过 `chrome.cookies` 回写恢复。点击禁止按钮可按「域名」「域名 + 名称」「域名 + 值包含」快速创建屏蔽过滤器（值超过 64 字符会截断），命中的 Cookie 在写入后立即被删除。由于 Chrome MV3 无法在写入前拦截（`webRequestBlocking` 不可用），两项能力都基于 `chrome.cookies.onChanged` 事后处理，存在毫秒级窗口；扩展会忽略自身写入 1.5 秒，并对同一 Cookie 每 5 秒最多重试 3 次，避免无限改写/删除循环。Options 的 **防护** 视图（`#cookies`）可管理保护快照（值默认打码）、带 AND 条件与正则校验的过滤器、每个过滤器的命中次数，以及最近 20 条恢复/屏蔽事件。所有数据仅保存在 `chrome.storage.local`，Cookie 值不会上传，也不会写入事件日志。
-- **DevTools 网络监听面板（`HTTP Interceptor`）**：在 Chrome DevTools 中提供独立网络监听面板（基于 `chrome.devtools.network`），支持按 URL/方法/状态码过滤、资源类型筛选、Preserve log、命中规则标记，以及**自动跟随 Chrome DevTools 浅色/深色主题**与顶栏手动切换（`跟随 DevTools` / `浅色` / `深色`）；可在 Headers、Query 参数、Payload、Response 上一键点击 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动预填并跳转至 Options 工作台的新建草稿状态（不自动保存）。每个请求头、响应头与 Query 参数行还提供紧凑的 **复制** 菜单，可只复制值或复制完整的 `Name: Value` 一行，复制成功后短暂显示「已复制」；剪贴板被拦截时会提示手动选择文本复制。第三个 **Cookie 对账** 标签会把选中请求的 `Cookie` 请求头与同一 URL 下 `chrome.cookies.getAll` 的结果对账，逐项标记为 **一致**、**已变更 (stale)**、**应发未发 (missing)**（附带 SameSite / Secure / Path / CHIPS 分区等可能原因）或 **已不存在 (extra)**；命中规则且改写了 `Cookie` 请求头的条目会显示 **被规则改写** 徽标，点击规则名可直接在 Options 工作台打开该规则；下方页面 Cookie 表格支持搜索、刷新、复制值、编辑（保留 `partitionKey`）与二次确认删除。页面 Cookie 区上方的 **来源** 下拉可将表格切换到被调试页面或任一 iframe origin；在网络标签选中请求时，来源会自动切换到该请求所属 frame 的 origin 并高亮，手动切换后停止跟随，直到再次选中请求；
-- **拦截日志与受限诊断**：采用独立存储的环形日志队列（最多保留 200 条，不触发 DNR 规则重编译），记录 Main World `fetch`/`XHR` 生效详情与跳过/降级诊断原因，包括 `no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）以及不支持改写的二进制/流式请求体（`unsupported-body-type`）；支持将当前筛选结果导出为自包含 JSON（含 `schemaVersion`、导出时间、扩展版本与每条的生效动作/状态码/诊断信息），文本请求体/响应体超过 32 KiB 时截断并标记 `truncated`，二进制内容绝不 base64 内嵌。清空日志同样需要二次确认：确认层会显示当前日志总条数，未点击「清空」前不会删除任何记录，`Esc`、取消按钮或点击遮罩均可取消。
-- **中英文双语国际化（`zh-CN` / `en`）**：内置简体中文与英文界面，支持跟随浏览器语言自动适配（`auto`），可在 Popup 与工作台顶部随时切换；同时配置了 Chrome 原生 `_locales` 多语言元数据（`__MSG_extName__`、`__MSG_extDescription__`、`__MSG_actionTitle__`）。
-- **自定义脚本（Offscreen + Sandboxed Iframe）**：支持在请求前（`onRequest`）与响应后（`onResponse`）编写 `async/await` JavaScript 脚本，内置 **CodeMirror 6**（JSON / JavaScript 语法高亮与统一浅色编辑体验），通过 MV3 Offscreen Document（`offscreen.html`）托管独立沙箱页（`sandbox.html`）安全执行，支持**数字优先级**（多条规则命中时数值越大越先管道化执行）、**执行时机**（声明式修改之前/之后）、超时保护、`console` 日志捕获、动态短路 Mock 与工作台在线试运行。
-- **兼容严格 CSP**：声明式规则与自定义脚本均不向目标页面注入内联 `<script>` 或执行 `eval`；自定义脚本在 Chrome 隔离沙箱页（`origin: "null"`）中运行，完全不受目标网页严格 CSP 限制（注：同步 XHR `async=false` 无法异步等待沙箱，将安全跳过并记录警告日志）。
+  - **请求体**：通过 Main World `fetch` / `XMLHttpRequest` Hook 支持全文替换（`replace`）、JSON 深合并（`json-merge`）及 JSONPath 局部补丁（`json-path`，支持点分路径与数组下标）。
+  - **URL 替换 / 重定向**：基于 DNR 原生实现完整 URL 替换（`url`）、域名 / 端口 / 路径替换（`transform`，如将线上域名转发到 `localhost:3000` 并保留路径与参数）及正则替换（`\1`、`\2`）。
+  - **请求屏蔽（DNR Block）**：在浏览器网络层直接阻断并丢弃匹配请求（`action: { type: 'block' }`），不发往服务器，并支持在 DevTools 面板一键 **屏蔽此 URL**。
+  - **自定义请求脚本**：`async/await` `onRequest` 钩子在 Offscreen 文档托管的独立 MV3 沙箱 iframe（`sandbox.html`）中执行，内置 CodeMirror 6、优先级 / 执行顺序、超时保护、`console` 捕获与在线试运行；不注入内联 `<script>`、不执行 `eval`，兼容严格 CSP 页面。
+- **3. 响应阶段**
+  - **状态码与响应头**：修改 HTTP 状态码、状态文本及响应头。
+  - **响应体**：支持全文替换、JSON 深合并或 JSONPath 局部改写。
+  - **短路 Mock 与延迟模拟**：不发送真实网络请求即可直接返回自定义响应，并支持配置模拟延迟（毫秒）。
+  - **自定义响应脚本**：`onResponse` 钩子复用同一套 Offscreen + 沙箱执行引擎，可动态短路响应，并按配置时机相对于声明式修改执行。
+- **4. 拦截日志**
+  - 独立存储的环形队列（最多 200 条），记录 Main World `fetch` / `XHR` 流量命中的规则与生效动作。
+  - 浏览器受限诊断：`no-cors` / Opaque 响应（`opaque-no-cors`）、JSON 解析失败（`invalid-json-body`）、不支持改写的二进制 / 流式请求体（`unsupported-body-type`）。
+  - **导出 JSON**：将当前筛选结果导出为自包含文档（含 `schemaVersion`、导出时间、扩展版本、每条生效动作 / 状态码 / 诊断信息）；文本体超过 32 KiB 时截断并标记 `truncated`，二进制内容绝不内嵌。
+  - 清空日志需二次确认，确认层会显示当前日志总条数。
+- **5. DevTools 面板（`HTTP Interceptor`）**
+  - 基于 `chrome.devtools.network` 的实时网络监听，支持按 URL / 方法 / 状态码搜索、资源类型筛选、Preserve log、命中规则标记，以及 `跟随 DevTools` / `浅色` / `深色` 手动主题切换。
+  - 在请求头、响应头、Query 参数、请求体或响应体旁一键 **修改 / 移除 / 重定向 / Mock / 创建规则**，自动跳转工作台并预填未保存的规则草稿。
+  - **资源预览与保存**：直接预览 PNG/JPG/WebP/GIF/ICO/SVG 图片（显示像素尺寸与 SVG 源码切换）；任意请求均可 **复制 URL**、**复制 cURL** 与 **保存响应**。
+  - **字段级复制菜单**：每个请求头与 Query 参数行都可只复制值或复制完整的 `Name: Value` 一行，复制成功后短暂显示「已复制」；剪贴板被拦截时提示手动选择文本。
+  - **资源批量导出 ZIP**：按图片 / JSON / 脚本 / 样式 / 字体浏览已捕获资源，多选后导出为本地构建的 `.zip`（零新增权限）；压缩包根目录始终附带 `manifest.json`，记录每个文件的路径、URL、方法、状态码、MIME、大小与命中规则信息。
+  - **Cookie 对账标签**：把选中请求的 `Cookie` 请求头与同一 URL 下 `chrome.cookies.getAll` 的结果对账，逐项标记 **一致**、**已变更 (stale)**、**应发未发 (missing)**（附 SameSite / Secure / Path / CHIPS 分区等原因）或 **已不存在 (extra)**；被规则改写的条目带 **被规则改写** 徽标并可打开对应规则；下方页面 Cookie 表格支持搜索、刷新、复制值、编辑（保留 `partitionKey`）与二次确认删除，**来源** 下拉可在被调试页面与任一 iframe origin 间切换，并跟随选中请求所属 frame 自动切换（手动选择后停止跟随）。
+- **6. Cookie 管理（Popup Cookie 视图，`cookies` 权限）**
+  - 查看当前页面携带的 Cookie（名称、值、域名、路径、过期时间、`HttpOnly` / `Secure` / `SameSite`），支持即时搜索、超长值展开 / 折叠、逐值显示 / 隐藏与复制值。
+  - 新建、编辑、删除 Cookie（删除需二次确认）；分区 Cookie（CHIPS）会显示其顶层站点，并在编辑、重命名、导入和删除时保留 `partitionKey`。
+  - **来源切换**：在主页面与扩展 frame content script 上报的各个 iframe origin 之间切换；同源 iframe 合并为一项，iframe 项带 **iframe** 徽标，跨站 frame 额外带 **跨站** 徽标。搜索、复制、编辑、删除、导入导出均作用于当前来源。
+  - **兼容 EditThisCookie 的导入导出**：可导出 JSON / Netscape 文本，也可从 `.json` / `.txt` 或粘贴文本导入（自动识别格式，写入前显示预览）。批量操作可将筛选结果复制为 `Cookie:` 请求头、JSON 或可直接执行的 `curl -b '...'` 命令。
+  - **批量删除**：可删除整个站点或仅删除筛选结果，确认层会显示条数。
+  - **Cookie 保护与屏蔽（Options → 防护，`#cookies`）**：点击锁按钮保护某个 Cookie，扩展在本地保存其值与属性快照，并在网站改写或删除后回写恢复；点击禁止按钮可按「域名」「域名 + 名称」「域名 + 值」创建屏蔽过滤器（值超过 64 字符会截断），命中的 Cookie 在写入后立即删除。防护视图可管理保护快照（值默认打码）、带 AND 条件与正则校验的过滤器、过滤器命中次数，以及最近 20 条恢复 / 屏蔽事件。所有数据仅保存在 `chrome.storage.local`，Cookie 值不会上传，也不会写入事件日志。
+- **7. 日常体验**
+  - 全局拦截总开关、单条规则独立开关，以及配置 JSON 导入 / 导出。
+  - **拖拽排序**：拖动每行左侧的 `⋮⋮` 手柄，以蓝色插入线预览落点；在搜索过滤视图中会按真实 `config.rules` 下标映射，不会打乱隐藏规则。排序结果写入 `chrome.storage.local` 并立即重建 DNR 规则（`priority = 10000 - index`），同时保留 `↑` / `↓` 按钮作为键盘与无障碍备用路径。
+  - **安全删除与清空**：Popup 与工作台的规则删除、拦截日志清空均使用主题化二次确认；`Esc`、取消按钮或点击遮罩均可取消。
+  - **统一主题**：`自动` / `浅色` / `深色` 在 Options、Popup 与 DevTools 三端实时联动。
+  - **双语界面**：简体中文与英文，支持跟随浏览器语言自动适配与即时切换。
+  - **Popup 标题栏快捷入口**：直达工作台；Cookie 视图激活时直达 Cookie 防护页（`options.html#cookies`）。
+
+## 权限说明
+
+| 权限 | 用途 |
+| --- | --- |
+| `declarativeNetRequest`、`declarativeNetRequestWithHostAccess` | 在浏览器网络层原生执行 URL 替换、请求屏蔽，以及请求 / 响应头与 Query 参数变换。 |
+| `storage` | 在 `chrome.storage.local` 中保存规则、界面偏好、拦截日志，以及 Cookie 保护快照 / 过滤器 / 事件。 |
+| `offscreen` | 托管用于运行自定义 `onRequest` / `onResponse` 脚本的独立 `sandbox.html` iframe。 |
+| `cookies` | **0.4.0 新增。** 仅用于在本地为 Popup Cookie 管理器、DevTools Cookie 对账标签与 Cookie 保护 / 屏蔽功能读取、新建、编辑、删除 Cookie。Cookie 数据不会离开本机，也不会上传。 |
+| `<all_urls>`（主机权限） | 用户自定义规则可以匹配任意域名或 API 端点。 |
+
+扩展**不申请** `webRequest`、`webRequestBlocking` 或 `debugger`。从 0.3.0 升级时，由于 manifest 新增 `cookies` 权限，Chrome 会要求重新授权一次。
 
 ## DevTools 网络监听面板
 
@@ -164,6 +199,8 @@ pnpm build
 - **`no-cors` / Opaque 响应**：受浏览器安全模型限制，`fetch(..., { mode: 'no-cors' })` 返回的 opaque 响应无法在页面 JS 中读取或替换响应体，将保持原样透传。
 - **非 JS 发起的静态资源请求**：`<img>`、`<script>`、`<link>` 及页面导航请求不经过 `fetch`/`XHR` Hook，仅由 `declarativeNetRequest` 层处理（仍可修改请求头、响应头与 Query 参数；在未引入 `chrome.debugger` 的前提下不对静态资源改写响应体）。
 - **DNR 正则语法限制**：编译至 `declarativeNetRequest` 的正则表达式需符合 Chrome RE2 语法（不支持零宽断言或反向引用）。
+- **同步 XHR 无法等待沙箱**：`async=false` 的同步 XHR 无法异步等待沙箱脚本执行，将安全跳过并记录警告日志。
+- **Cookie 保护 / 屏蔽的事后回写窗口**：Chrome MV3 无法在 Cookie 写入前拦截（`webRequestBlocking` 不可用），因此保护与屏蔽基于 `chrome.cookies.onChanged` 事后处理，存在毫秒级窗口，网站写入的值可能短暂可见。扩展会忽略自身写入 1.5 秒，并对同一 Cookie 每 5 秒最多执行 3 次恢复 / 删除，避免无限循环；若网站持续高频改写，Cookie 可能触达上限并等待下一个 5 秒窗口。
 
 ## 许可证
 
