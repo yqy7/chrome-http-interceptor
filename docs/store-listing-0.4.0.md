@@ -28,25 +28,23 @@
 
 ## 商店截图建议（0.4.0）
 
-Chrome Web Store 每套最多 **5 张**截图。新增 Popup Cookie 管理器与 DevTools Cookie 对账后，建议的 5 张组合如下：
+Chrome Web Store 每套最多 **5 张**截图。最终采用的 5 张组合如下：
 
 | 顺序 | 中文文件 | 英文文件 | 画面内容 |
 | --- | --- | --- | --- |
 | 1 | `cws-zh-1-editor.png` | `cws-en-1-editor.png` | 规则工作台与 URL 替换预览（核心能力） |
 | 2 | `cws-zh-2-script.png` | `cws-en-2-script.png` | 自定义脚本编辑器与在线试运行 |
-| 3 | `cws-zh-6-cookie.png` | `cws-en-6-cookie.png` | Popup Cookie 管理器（iframe 来源、保护 / 屏蔽、CHIPS 分区） |
-| 4 | `cws-zh-7-cookie-check.png` | `cws-en-7-cookie-check.png` | DevTools Cookie 对账（一致 / 已变更 / 应发未发） |
-| 5 | `cws-zh-5-devtools.png` | `cws-en-5-devtools.png` | DevTools 网络监听与请求详情 |
+| 3 | `cws-zh-5-devtools.png` | `cws-en-5-devtools.png` | DevTools 网络监听与请求详情 |
+| 4 | `cws-zh-4-popup.png` | `cws-en-4-popup.png` | 工具栏 Popup（当前 UI：齿轮入口、规则 / Cookie 视图切换、拖拽手柄） |
+| 5 | `cws-zh-6-cookie.png` | `cws-en-6-cookie.png` | Popup Cookie 管理器（iframe 来源、保护 / 屏蔽、CHIPS 分区） |
 
-即保留 `editor / script / devtools / cookie / cookie-check`，让出 `3-logs` 与旧的 `4-popup`（Popup 规则视图的信息已由规则工作台与 Cookie 视图覆盖）。旧文件仍保留在 `.output/cws-assets/` 中，未删除。
+即保留 `editor / script / devtools / popup / cookie`，让出 `3-logs`；Popup 截图已按 0.4.0 当前 UI 重新拍摄，Cookie 截图为新增。旧文件仍保留在 `.output/cws-assets/` 中，未删除。
 
-新增商店截图（1280×800）：
-- `.output/cws-assets/cws-zh-6-cookie.png`
-- `.output/cws-assets/cws-en-6-cookie.png`
-- `.output/cws-assets/cws-zh-7-cookie-check.png`
-- `.output/cws-assets/cws-en-7-cookie-check.png`
+刷新 / 新增商店截图（1280×800）：
+- `.output/cws-assets/cws-zh-4-popup.png`、`.output/cws-assets/cws-en-4-popup.png`（刷新）
+- `.output/cws-assets/cws-zh-6-cookie.png`、`.output/cws-assets/cws-en-6-cookie.png`（新增）
 
 README 插图（已入库）：
-- `docs/screenshots/zh/cookie-manager.png`、`docs/screenshots/zh/devtools-cookie-check.png`
-- `docs/screenshots/en/cookie-manager.png`、`docs/screenshots/en/devtools-cookie-check.png`
+- `docs/screenshots/zh/popup.png`、`docs/screenshots/en/popup.png`（刷新）
+- `docs/screenshots/zh/cookie-manager.png`、`docs/screenshots/en/cookie-manager.png`（新增）
 

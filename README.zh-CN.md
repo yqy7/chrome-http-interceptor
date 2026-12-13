@@ -11,7 +11,7 @@
 ## 界面预览
 
 ### 工具栏弹窗（Popup）
-一键启停全局拦截、切换中英文界面、快速开关单条规则、拖拽调整规则顺序、Popup 与工作台删除规则时均有二次确认，并支持直达「管理规则」与带警告计数徽标的「日志」视图。**说明：** 该截图拍摄于 0.4.0 之前 —— Popup 现已新增 **Cookie** 视图，详见下方「Cookie 管理器（Popup）」；标题栏快捷入口会打开工作台（Cookie 视图激活时则直达 Cookie 防护页）。
+一键启停全局拦截、切换中英文界面、快速开关单条规则、拖拽调整规则顺序、Popup 与工作台删除规则时均有二次确认，并支持直达「管理规则」与带警告计数徽标的「日志」视图；顶部可在「规则 / Cookie」两个视图间切换，标题栏齿轮入口可打开工作台（Cookie 视图激活时直达 Cookie 防护页）。Cookie 视图详见下方「Cookie 管理器（Popup）」。
 
 <img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" width="390" />
 
@@ -39,11 +39,6 @@
 在 Chrome DevTools 中实时捕获页面 HTTP/HTTPS 请求（自动适配 Chrome 浅色/深色主题），直观展示已命中规则标记；可在任意请求头、响应头、Query 参数、请求体或响应体旁一键点击**修改 / 移除 / 重定向 / Mock / 创建规则**，自动跳转至 Options 工作台并预填新建规则草稿。第三个 **Cookie 对账** 标签可将选中请求实际发送的 Cookie 与当前 Cookie 存储并排对账，标记 `match` / `stale` / `missing` / `extra` 状态并给出 SameSite、Secure、Path、CHIPS 分区等可能原因；同时列出被调试页面的 Cookie，支持搜索、刷新、复制、编辑与删除。
 
 ![DevTools 网络监听面板](./docs/screenshots/zh/devtools-network.png)
-
-### DevTools Cookie 对账
-在 DevTools 面板的 **Cookie 对账** 标签中，将选中请求实际发送的 Cookie 与同一 URL 下当前存储的 Cookie 并排比对，逐条标记 **一致**、**已变更 (stale)**、**应发未发 (missing)** 与 **已不存在 (extra)**，并为缺失项给出 SameSite、Secure、Path、CHIPS 分区等原因；右侧页面 Cookie 表格支持来源切换、搜索、刷新、复制、编辑与删除。
-
-![DevTools Cookie 对账](./docs/screenshots/zh/devtools-cookie-check.png)
 
 ## 功能特性
 

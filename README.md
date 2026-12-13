@@ -11,7 +11,7 @@ A Manifest V3 Chrome extension for intercepting, modifying, mocking, and debuggi
 ## Screenshots
 
 ### Toolbar Popup
-Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). **Note:** this screenshot predates 0.4.0 — the Popup now also has a **Cookie** view (see **Cookie Manager (Popup)** below), and its header shortcut opens the Workbench (or the Cookie Guard view while the Cookie tab is active).
+Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). The header gear opens the Workbench (or the Cookie Guard view while the Cookie tab is active), and the top switcher toggles between the **Rules** and **Cookie** views — see **Cookie Manager (Popup)** below.
 
 <img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
 
@@ -39,11 +39,6 @@ Inspect recent `fetch` / `XHR` interceptions and browser-restricted diagnostics�
 Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrome's Light/Dark theme automatically), see matched interception rules at a glance, and click **Edit / Remove / Redirect / Mock / Create Rule** on any header, query param, payload, or response to jump to the Workbench with a prefilled unsaved rule draft. A third **Cookie Check** tab reconciles the cookies a selected request actually sent against the current cookie store, flags `match` / `stale` / `missing` / `extra` entries with likely reasons (SameSite, Secure, Path, CHIPS partition), and lists the inspected page's cookies with search, refresh, copy, edit, and delete.
 
 ![DevTools Network Monitor](./docs/screenshots/en/devtools-network.png)
-
-### DevTools Cookie Check
-The **Cookie Check** tab reconciles the cookies a selected request actually sent against the cookies currently stored for the same URL, flagging **Match**, **Changed (stale)**, **Expected but missing (missing)** and **No longer stored (extra)** entries with likely reasons such as SameSite, Secure, Path, and CHIPS partition; the page cookie table on the right supports source switching, search, refresh, copy, edit, and delete.
-
-![DevTools Cookie Check](./docs/screenshots/en/devtools-cookie-check.png)
 
 ## Features
 
