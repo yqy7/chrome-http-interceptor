@@ -13,7 +13,7 @@ A Manifest V3 Chrome extension for intercepting, modifying, mocking, and debuggi
 ### Toolbar Popup
 Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). The header gear opens the Workbench (or the Cookie Guard view while the Cookie tab is active), and the top switcher toggles between the **Rules** and **Cookie** views — see **Cookie Manager (Popup)** below.
 
-<img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
+<img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" />
 
 ### Cookie Manager (Popup)
 Manage the current page's and any cross-site iframe's cookies from the Popup's **Cookies** view — switch the source origin, search, create / edit / delete, reveal or copy values, and import / export EditThisCookie-compatible JSON or Netscape files. Badges mark `HttpOnly` / `Secure` / `SameSite`, CHIPS partitions, and **Protected / Blocked** state.

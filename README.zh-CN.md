@@ -13,7 +13,7 @@
 ### 工具栏弹窗（Popup）
 一键启停全局拦截、切换中英文界面、快速开关单条规则、拖拽调整规则顺序、Popup 与工作台删除规则时均有二次确认，并支持直达「管理规则」与带警告计数徽标的「日志」视图；顶部可在「规则 / Cookie」两个视图间切换，标题栏齿轮入口可打开工作台（Cookie 视图激活时直达 Cookie 防护页）。Cookie 视图详见下方「Cookie 管理器（Popup）」。
 
-<img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" width="390" />
+<img src="./docs/screenshots/zh/popup.png" alt="工具栏弹窗" />
 
 ### Cookie 管理器（Popup）
 在 Popup 的 **Cookie** 视图中查看当前页面与跨站 iframe 的 Cookie，支持来源切换、搜索、新建 / 编辑 / 删除、显示 / 隐藏与复制值，以及兼容 EditThisCookie 的 JSON / Netscape 导入导出；`HttpOnly` / `Secure` / `SameSite`、CHIPS 分区与「已保护 / 已屏蔽」状态均有徽标标注。
