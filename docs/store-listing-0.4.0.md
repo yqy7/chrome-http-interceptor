@@ -25,3 +25,28 @@
 **中文：** 本版新增 `cookies` 权限，仅用于在用户本机读取、创建、编辑和删除 Cookie，以支撑 Popup Cookie 管理器、DevTools Cookie 对账以及 Cookie 保护 / 屏蔽功能。扩展不会读取与当前操作无关的 Cookie，不会将 Cookie 数据上传、同步或分享给任何服务器或第三方；受保护的 Cookie 值仅保存在本地 `chrome.storage.local`，且不会写入事件日志。除此之外，权限清单与上一版保持一致，未新增 `webRequest`、`webRequestBlocking` 或 `debugger`。
 
 **English:** This release adds the `cookies` permission solely to read, create, edit, and delete cookies locally on the user's device, enabling the Popup Cookie manager, DevTools Cookie Check, and Cookie Protection / Blocking. The extension does not read cookies unrelated to the user's current action and never uploads, syncs, or shares cookie data with any server or third party. Protected cookie values stay in local `chrome.storage.local` and are never written to the event log. No other permissions changed: the extension still does not request `webRequest`, `webRequestBlocking`, or `debugger`.
+
+## 商店截图建议（0.4.0）
+
+Chrome Web Store 每套最多 **5 张**截图。新增 Popup Cookie 管理器与 DevTools Cookie 对账后，建议的 5 张组合如下：
+
+| 顺序 | 中文文件 | 英文文件 | 画面内容 |
+| --- | --- | --- | --- |
+| 1 | `cws-zh-1-editor.png` | `cws-en-1-editor.png` | 规则工作台与 URL 替换预览（核心能力） |
+| 2 | `cws-zh-2-script.png` | `cws-en-2-script.png` | 自定义脚本编辑器与在线试运行 |
+| 3 | `cws-zh-6-cookie.png` | `cws-en-6-cookie.png` | Popup Cookie 管理器（iframe 来源、保护 / 屏蔽、CHIPS 分区） |
+| 4 | `cws-zh-7-cookie-check.png` | `cws-en-7-cookie-check.png` | DevTools Cookie 对账（一致 / 已变更 / 应发未发） |
+| 5 | `cws-zh-5-devtools.png` | `cws-en-5-devtools.png` | DevTools 网络监听与请求详情 |
+
+即保留 `editor / script / devtools / cookie / cookie-check`，让出 `3-logs` 与旧的 `4-popup`（Popup 规则视图的信息已由规则工作台与 Cookie 视图覆盖）。旧文件仍保留在 `.output/cws-assets/` 中，未删除。
+
+新增商店截图（1280×800）：
+- `.output/cws-assets/cws-zh-6-cookie.png`
+- `.output/cws-assets/cws-en-6-cookie.png`
+- `.output/cws-assets/cws-zh-7-cookie-check.png`
+- `.output/cws-assets/cws-en-7-cookie-check.png`
+
+README 插图（已入库）：
+- `docs/screenshots/zh/cookie-manager.png`、`docs/screenshots/zh/devtools-cookie-check.png`
+- `docs/screenshots/en/cookie-manager.png`、`docs/screenshots/en/devtools-cookie-check.png`
+

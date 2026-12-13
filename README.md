@@ -11,9 +11,14 @@ A Manifest V3 Chrome extension for intercepting, modifying, mocking, and debuggi
 ## Screenshots
 
 ### Toolbar Popup
-Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). **Note:** this screenshot predates 0.4.0 — the Popup now also has a **Cookie** view, and its header shortcut opens the Workbench (or the Cookie Guard view while the Cookie tab is active).
+Quickly toggle global interception, switch languages, enable/disable individual rules, drag rules to reorder them, delete a rule with a confirmation in both the Popup and the Workbench, and jump to the Workbench or Intercept Logs (with warning badge). **Note:** this screenshot predates 0.4.0 — the Popup now also has a **Cookie** view (see **Cookie Manager (Popup)** below), and its header shortcut opens the Workbench (or the Cookie Guard view while the Cookie tab is active).
 
 <img src="./docs/screenshots/en/popup.png" alt="Toolbar Popup" width="390" />
+
+### Cookie Manager (Popup)
+Manage the current page's and any cross-site iframe's cookies from the Popup's **Cookies** view — switch the source origin, search, create / edit / delete, reveal or copy values, and import / export EditThisCookie-compatible JSON or Netscape files. Badges mark `HttpOnly` / `Secure` / `SameSite`, CHIPS partitions, and **Protected / Blocked** state.
+
+![Cookie Manager](./docs/screenshots/en/cookie-manager.png)
 
 ### Rule Workbench — URL Matching, Resource Types & URL Rewrite Preview
 Configure `exact` / `contains` / `wildcard` / `regex` patterns, HTTP methods, `Resource Types (empty = all)`, and test live URL matching with real-time URL rewrite / redirect target previews (for example, forwarding production APIs to `localhost:3000` or replacing `/api/v1/(.*)` with `/api/v2/\1`).
@@ -34,6 +39,11 @@ Inspect recent `fetch` / `XHR` interceptions and browser-restricted diagnostics�
 Inspect live HTTP/HTTPS requests directly inside Chrome DevTools (matching Chrome's Light/Dark theme automatically), see matched interception rules at a glance, and click **Edit / Remove / Redirect / Mock / Create Rule** on any header, query param, payload, or response to jump to the Workbench with a prefilled unsaved rule draft. A third **Cookie Check** tab reconciles the cookies a selected request actually sent against the current cookie store, flags `match` / `stale` / `missing` / `extra` entries with likely reasons (SameSite, Secure, Path, CHIPS partition), and lists the inspected page's cookies with search, refresh, copy, edit, and delete.
 
 ![DevTools Network Monitor](./docs/screenshots/en/devtools-network.png)
+
+### DevTools Cookie Check
+The **Cookie Check** tab reconciles the cookies a selected request actually sent against the cookies currently stored for the same URL, flagging **Match**, **Changed (stale)**, **Expected but missing (missing)** and **No longer stored (extra)** entries with likely reasons such as SameSite, Secure, Path, and CHIPS partition; the page cookie table on the right supports source switching, search, refresh, copy, edit, and delete.
+
+![DevTools Cookie Check](./docs/screenshots/en/devtools-cookie-check.png)
 
 ## Features
 
